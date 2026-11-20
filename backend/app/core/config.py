@@ -1,14 +1,20 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """App configuration, read from environment variables (and `.env` if present)."""
+    """App configuration, read from environment variables (and `.env` if present).
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    `.env` is looked up in the repo root and in backend/, so it works whether the API is started
+    from either folder. Real environment variables always win (that's how Docker passes them).
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=("../.env", ".env"), env_file_encoding="utf-8", extra="ignore"
+    )
 
     app_env: Literal["dev", "test", "prod"] = "dev"
     log_level: str = "INFO"
@@ -20,6 +26,26 @@ class Settings(BaseSettings):
 
     # Per-dependency timeout for readiness checks, in seconds.
     ready_check_timeout: float = 2.0
+
+    # LLM: any OpenAI-compatible chat API. Default is Groq.
+    groq_api_key: SecretStr | None = None
+    llm_base_url: str = "https://api.groq.com/openai/v1"
+    llm_model: str = "openai/gpt-oss-120b"
+    llm_timeout: float = 30.0
+    # Reasoning models spend part of this budget thinking before they answer.
+    llm_max_tokens: int = 4000
+    # For reasoning models that support it ("low" | "medium" | "high"); empty to omit.
+    llm_reasoning_effort: str = "low"
+
+    # Agent limits
+    max_tool_calls: int = 8
+    tool_timeout: float = 8.0
+    analyze_timeout: float = 90.0  # allows waiting out a rate limit
+    max_text_chars: int = 5000
+    min_confidence: float = 0.55  # below this, the verdict becomes "unsure"
+
+    # Cache TTL for external lookups (domain age, redirects), in seconds.
+    cache_ttl: int = 24 * 60 * 60
 
 
 @lru_cache

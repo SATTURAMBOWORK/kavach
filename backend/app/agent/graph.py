@@ -1,0 +1,259 @@
+"""The analyse flow as a LangGraph graph:
+
+    classify_intent -> plan_checks -> run_tools -> decide_verdict -> explain
+
+Tool selection is rule-based on the extracted entities rather than left to the LLM: it is cheaper,
+predictable, and scammer-written text can't talk the agent into calling (or skipping) a tool.
+`run_tools` still loops — results can schedule follow-up checks (a short link's real destination
+gets its own domain checks) — under a hard cap on total tool calls.
+"""
+
+import asyncio
+import json
+import logging
+from dataclasses import dataclass
+from typing import TypedDict
+from urllib.parse import urlsplit
+
+from langgraph.graph import END, START, StateGraph
+from pydantic import BaseModel, Field
+
+from app.agent.prompts import EXPLAIN_SYSTEM, INTENT_SYSTEM, VERDICT_SYSTEM, wrap_untrusted
+from app.core.llm import LLMError
+from app.models.inputs import NormalisedInput
+from app.models.verdict import Intent, Label, RedFlag, Verdict
+from app.tools import domain_age, expand_url, lookalike, pressure
+from app.tools.base import ToolContext, ToolResult, registrable_domain
+from app.tools.known_domains import URL_SHORTENERS
+
+logger = logging.getLogger(__name__)
+
+Call = tuple[str, str]  # (tool name, argument)
+
+_LANGUAGE_NAMES = {"en": "English", "hi": "Hindi (Devanagari script)"}
+
+_DEFAULT_STEPS = {
+    "en": [
+        "Do not click links, pay money or share OTP/PIN until you are sure.",
+        "Check by calling the official number on your card or the official website.",
+        "If you have already lost money, call 1930 or visit cybercrime.gov.in right away.",
+    ],
+    "hi": [
+        "जब तक पक्का न हो, लिंक पर क्लिक न करें, पैसे न भेजें और OTP/PIN न बताएं।",
+        "अपने कार्ड पर लिखे आधिकारिक नंबर या आधिकारिक वेबसाइट से जांच करें।",
+        "अगर पैसे कट गए हैं, तो तुरंत 1930 पर कॉल करें या cybercrime.gov.in पर जाएं।",
+    ],
+}
+
+
+class IntentDecision(BaseModel):
+    intent: Intent
+
+
+class VerdictDraft(BaseModel):
+    label: Label
+    confidence: float = Field(ge=0, le=1)
+    scam_type: str | None
+    red_flags: list[RedFlag]
+    what_to_do: list[str]
+
+
+class Explanation(BaseModel):
+    explanation: str
+
+
+class AgentState(TypedDict, total=False):
+    input: NormalisedInput
+    intent: Intent
+    plan: list[Call]
+    results: list[ToolResult]
+    verdict: Verdict
+    explanation: str
+
+
+@dataclass
+class AnalysisResult:
+    intent: Intent
+    verdict: Verdict
+    explanation: str
+    results: list[ToolResult]
+
+
+def plan_checks_for(inp: NormalisedInput) -> list[Call]:
+    """Which tools to run, most important first. The caller enforces the call budget."""
+    calls: list[Call] = [(pressure.NAME, "message")]
+    for url in inp.entities.urls:
+        host = urlsplit(url if "://" in url else "http://" + url).hostname or ""
+        if registrable_domain(host) in URL_SHORTENERS:
+            calls.append((expand_url.NAME, url))
+    for domain in inp.entities.domains:
+        if registrable_domain(domain) in URL_SHORTENERS:
+            continue
+        calls.append((lookalike.NAME, domain))
+        if not lookalike.is_trusted_domain(domain):
+            calls.append((domain_age.NAME, domain))
+    return calls
+
+
+def follow_ups(result: ToolResult) -> list[Call]:
+    """Checks triggered by another tool's result."""
+    if result.tool == expand_url.NAME and result.ok and result.data.get("redirected"):
+        final = result.data.get("final_domain")
+        if final and registrable_domain(final) not in URL_SHORTENERS:
+            calls = [(lookalike.NAME, final)]
+            if not lookalike.is_trusted_domain(final):
+                calls.append((domain_age.NAME, final))
+            return calls
+    return []
+
+
+def finalise_verdict(
+    draft: VerdictDraft, results: list[ToolResult], language: str, min_confidence: float
+) -> Verdict:
+    """Enforce the product rules on the model's draft instead of trusting it to follow them."""
+    evidence_tools = {r.tool for r in results if r.ok}
+    flags = [f for f in draft.red_flags if f.source in evidence_tools and f.evidence.strip()]
+    if len(flags) < len(draft.red_flags):
+        logger.info(
+            "dropped unsupported red flags", extra={"dropped": len(draft.red_flags) - len(flags)}
+        )
+
+    label = draft.label
+    if label in ("scam", "suspicious") and not flags:
+        label = "unsure"  # a scam verdict with no evidence isn't allowed
+    if draft.confidence < min_confidence:
+        label = "unsure"
+
+    return Verdict(
+        label=label,
+        confidence=round(draft.confidence, 2),
+        scam_type=draft.scam_type if label in ("scam", "suspicious", "unsure") else None,
+        red_flags=flags,
+        what_to_do=[s for s in draft.what_to_do if s.strip()][:5] or _DEFAULT_STEPS[language],
+        language=language,
+    )
+
+
+class Analyzer:
+    def __init__(
+        self,
+        ctx: ToolContext,
+        *,
+        max_tool_calls: int = 8,
+        tool_timeout: float = 8.0,
+        llm_timeout: float = 30.0,
+        min_confidence: float = 0.55,
+    ) -> None:
+        self.ctx = ctx
+        self.max_tool_calls = max_tool_calls
+        self.tool_timeout = tool_timeout
+        self.llm_timeout = llm_timeout
+        self.min_confidence = min_confidence
+        self.graph = self._build()
+
+    async def run(self, inp: NormalisedInput) -> AnalysisResult:
+        state = await self.graph.ainvoke({"input": inp})
+        return AnalysisResult(
+            intent=state["intent"],
+            verdict=state["verdict"],
+            explanation=state["explanation"],
+            results=state["results"],
+        )
+
+    def _build(self):
+        g = StateGraph(AgentState)
+        g.add_node("classify_intent", self.classify_intent)
+        g.add_node("plan_checks", self.plan_checks)
+        g.add_node("run_tools", self.run_tools)
+        g.add_node("decide_verdict", self.decide_verdict)
+        g.add_node("explain", self.explain)
+        g.add_edge(START, "classify_intent")
+        g.add_edge("classify_intent", "plan_checks")
+        g.add_edge("plan_checks", "run_tools")
+        g.add_edge("run_tools", "decide_verdict")
+        g.add_edge("decide_verdict", "explain")
+        g.add_edge("explain", END)
+        return g.compile()
+
+    # --- nodes ---
+
+    async def classify_intent(self, state: AgentState) -> AgentState:
+        # Recovery mode is built in Phase 7; for now the intent is reported so the UI can offer it.
+        decision = await self.ctx.llm.complete_json(
+            INTENT_SYSTEM, wrap_untrusted(state["input"].text), IntentDecision
+        )
+        return {"intent": decision.intent}
+
+    async def plan_checks(self, state: AgentState) -> AgentState:
+        return {"plan": plan_checks_for(state["input"])}
+
+    async def run_tools(self, state: AgentState) -> AgentState:
+        queue = list(state["plan"])
+        seen: set[Call] = set()
+        results: list[ToolResult] = []
+        while queue and len(results) < self.max_tool_calls:
+            batch: list[Call] = []
+            while queue and len(results) + len(batch) < self.max_tool_calls:
+                call = queue.pop(0)
+                if call not in seen:
+                    seen.add(call)
+                    batch.append(call)
+            done = await asyncio.gather(*(self._run_one(c, state["input"]) for c in batch))
+            results.extend(done)
+            for r in done:
+                queue.extend(follow_ups(r))
+        if queue:
+            logger.info("tool budget reached", extra={"skipped": len(queue)})
+        return {"results": results}
+
+    async def decide_verdict(self, state: AgentState) -> AgentState:
+        inp = state["input"]
+        results = state["results"]
+        user = (
+            f"Write the verdict in: {_LANGUAGE_NAMES[inp.language]}\n\n"
+            f"Entities extracted from the message:\n{inp.entities.model_dump_json()}\n\n"
+            f"Sensitive items redacted before analysis: {json.dumps(inp.redactions)}\n\n"
+            "TOOL RESULTS (the only evidence you may cite):\n"
+            f"{json.dumps([r.model_dump() for r in results], ensure_ascii=False)}\n\n"
+            f"{wrap_untrusted(inp.text)}"
+        )
+        draft = await self.ctx.llm.complete_json(VERDICT_SYSTEM, user, VerdictDraft)
+        return {"verdict": finalise_verdict(draft, results, inp.language, self.min_confidence)}
+
+    async def explain(self, state: AgentState) -> AgentState:
+        verdict = state["verdict"]
+        user = (
+            f"Language: {_LANGUAGE_NAMES[verdict.language]}\n\n"
+            f"Verdict:\n{verdict.model_dump_json()}"
+        )
+        try:
+            out = await self.ctx.llm.complete_json(EXPLAIN_SYSTEM, user, Explanation)
+            text = out.explanation.strip()
+        except LLMError:
+            logger.warning("explain failed, using fallback text")
+            text = ""
+        return {"explanation": text or "; ".join(f.flag for f in verdict.red_flags)}
+
+    # --- helpers ---
+
+    async def _run_one(self, call: Call, inp: NormalisedInput) -> ToolResult:
+        name, arg = call
+        try:
+            if name == pressure.NAME:
+                async with asyncio.timeout(self.llm_timeout):
+                    return await pressure.detect_pressure_tactics(inp.text, self.ctx.llm)
+            async with asyncio.timeout(self.tool_timeout):
+                if name == lookalike.NAME:
+                    return await lookalike.check_lookalike_domain(arg)
+                if name == domain_age.NAME:
+                    return await domain_age.get_domain_age(arg, self.ctx)
+                if name == expand_url.NAME:
+                    return await expand_url.expand_short_url(arg, self.ctx)
+            raise ValueError(f"unknown tool {name}")
+        except Exception as exc:
+            # Errors become results, so the verdict step sees that the check couldn't be done.
+            kind = "timed out" if isinstance(exc, TimeoutError) else "failed"
+            logger.warning("tool error", extra={"tool": name, "error": repr(exc)})
+            return ToolResult(
+                tool=name, input=arg, ok=False, summary=f"Check {kind}", error=repr(exc)
+            )

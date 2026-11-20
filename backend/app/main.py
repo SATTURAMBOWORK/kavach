@@ -2,14 +2,19 @@ import logging
 import time
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 
-from app.api import health
+from app.agent.graph import Analyzer
+from app.api import analyze, health
+from app.core.cache import Cache
 from app.core.config import get_settings
 from app.core.db import Database
+from app.core.llm import OpenAICompatibleLLM
 from app.core.logging import configure_logging
+from app.tools.base import ToolContext
 
 logger = logging.getLogger("kavach.api")
 
@@ -20,8 +25,35 @@ async def lifespan(app: FastAPI):
     configure_logging(settings.log_level)
     app.state.db = Database(settings.database_url)
     app.state.redis = Redis.from_url(settings.redis_url, decode_responses=True)
-    logger.info("api started", extra={"env": settings.app_env})
+    http = httpx.AsyncClient(timeout=settings.tool_timeout)
+
+    app.state.analyzer = None
+    if settings.groq_api_key:
+        llm = OpenAICompatibleLLM(
+            http,
+            base_url=settings.llm_base_url,
+            api_key=settings.groq_api_key.get_secret_value(),
+            model=settings.llm_model,
+            timeout=settings.llm_timeout,
+            max_tokens=settings.llm_max_tokens,
+            reasoning_effort=settings.llm_reasoning_effort or None,
+        )
+        ctx = ToolContext(
+            http=http, cache=Cache(app.state.redis), llm=llm, cache_ttl=settings.cache_ttl
+        )
+        app.state.analyzer = Analyzer(
+            ctx,
+            max_tool_calls=settings.max_tool_calls,
+            tool_timeout=settings.tool_timeout,
+            llm_timeout=settings.llm_timeout,
+            min_confidence=settings.min_confidence,
+        )
+    else:
+        logger.warning("GROQ_API_KEY not set: /analyze is disabled")
+
+    logger.info("api started", extra={"env": settings.app_env, "llm_model": settings.llm_model})
     yield
+    await http.aclose()
     await app.state.db.close()
     await app.state.redis.aclose()
 
@@ -53,6 +85,7 @@ def create_app() -> FastAPI:
         return response
 
     app.include_router(health.router)
+    app.include_router(analyze.router)
     return app
 
 
