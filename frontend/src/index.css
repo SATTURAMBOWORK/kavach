@@ -1,0 +1,6 @@
+@import "tailwindcss";
+
+/* Large base text for readability on small, cheap phones. */
+html {
+  font-size: 18px;
+}
