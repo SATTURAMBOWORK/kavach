@@ -38,6 +38,10 @@ services:
     environment:
       DATABASE_URL: postgresql://kavach:kavach@postgres:5432/kavach
       REDIS_URL: redis://redis:6379/0
+      KB_DATA_DIR: /data
+    volumes:
+      # Knowledge base source files (advisories, taxonomy, examples) for the ingester.
+      - ./data:/data:ro
     ports:
       - "8000:8000"
     depends_on:

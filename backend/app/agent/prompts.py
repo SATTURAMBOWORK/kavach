@@ -6,6 +6,8 @@ UNTRUSTED_RULES, so text written by a scammer can't be mistaken for instructions
 
 import re
 
+from app.models.verdict import SCAM_TYPES
+
 _TAG = "untrusted_message"
 
 UNTRUSTED_RULES = f"""\
@@ -75,10 +77,16 @@ and `evidence` to what that tool found. Never invent facts that are not in the t
 - Include one red flag for EACH tool that found something concerning (e.g. a lookalike domain, \
 a very new domain, a short link hiding its destination, pressure tactics).
 - Mentioning a bank or brand is not a red flag by itself.
-
-`scam_type`: one of fake_kyc, digital_arrest, task_job, fake_courier, upi_refund, investment, \
-lottery, electricity_bill, sextortion, loan_app, other — or null if it is not a scam.
 - Be honest about uncertainty: a low `confidence` is fine. Use "unsure" rather than guessing.
+
+Knowledge base (`search_scam_patterns` result):
+- `advisories` are official government/regulator guidance. When the message matches what an \
+advisory warns about, you may add a red flag citing it: set `source` to the advisory's exact \
+`source_url` and `evidence` to what the advisory says (from its excerpt).
+- `similar_examples` are known labelled messages. They are NOT evidence and must never be cited; \
+use them only to help choose `scam_type`.
+
+`scam_type`: one of {", ".join(SCAM_TYPES)} — or null if it is not a scam.
 
 `what_to_do`: 2–5 short, concrete steps in simple words. For scams/suspicious messages, include \
 relevant ones from: do not click the link, do not pay or share OTP/PIN, block the sender, report \

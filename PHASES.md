@@ -8,7 +8,7 @@ own commit and push before the next one starts. The full product spec is in
 |---|-------|-------------|--------|
 | 1 | Skeleton | Empty but working app: API, frontend, database, CI | ✅ Done |
 | 2 | Text analysis MVP | Paste a message → get a scam verdict | ✅ Done |
-| 3 | Knowledge base + RAG | Verdicts backed by official advisories | ⏳ Next |
+| 3 | Knowledge base + RAG | Verdicts backed by official advisories | 🚧 Code done — live test pending |
 | 4 | Evaluation v1 | Measure how accurate Kavach is | |
 | 5 | Multimodal | Screenshots, call recordings, Hindi | |
 | 6 | Reputation tools + reports | Check links/UPI IDs/numbers against real databases | |
@@ -70,10 +70,18 @@ has a solid base.
 
 ---
 
-## Phase 3 — Knowledge base + RAG
+## Phase 3 — Knowledge base + RAG 🚧
 
 **Goal:** Kavach's answers are grounded in real, official guidance instead of only the AI's
 general knowledge.
+
+> **Status:** pipeline, schema, search, tool and tests are built. Embeddings use the hosted
+> **Jina v3** API (chosen instead of local BGE-M3). Only **one** official advisory is in so far
+> (CERT-In, Oct 2025) — most government sites block automated downloads, so the RBI, NITI Aayog
+> and I4C documents need to be downloaded by hand. Still to do: load into Postgres and test live.
+>
+> **Bug found and fixed:** OTPs written number-first ("482913 is your OTP") were not being
+> redacted in Phase 2.
 
 **What gets built**
 - **Official advisories** in `data/advisories/` (RBI, CERT-In, cybercrime.gov.in, NPCI, banks),

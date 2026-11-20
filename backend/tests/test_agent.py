@@ -182,3 +182,80 @@ async def test_tool_crash_becomes_failed_result(make_ctx, monkeypatch):
     )
     failed = next(r for r in out.results if r.tool == "check_lookalike_domain")
     assert failed.ok is False and "bug" in failed.error
+
+
+CERTIN = "https://www.csk.gov.in/documents/CERT-In-NCSAM-Book_2025-10-01.pdf"
+SEARCH_RESULT = ToolResult(
+    tool="search_scam_patterns",
+    input="message",
+    ok=True,
+    summary="Related official guidance",
+    data={"advisories": [{"source_url": CERTIN, "excerpt": "banks don't ask for OTP via SMS"}]},
+)
+
+
+def test_red_flag_may_cite_an_advisory_the_search_returned():
+    flags = [
+        RedFlag(flag="Bank asking for OTP", evidence="CERT-In: banks don't ask", source=CERTIN),
+        RedFlag(flag="Made-up advisory", evidence="x", source="https://fake.example/advisory"),
+    ]
+    v = finalise_verdict(draft(flags=flags), [*RESULTS, SEARCH_RESULT], "en", 0.55)
+    assert [f.source for f in v.red_flags] == [CERTIN]
+
+
+def test_unknown_scam_type_becomes_other():
+    flags = [RedFlag(flag="x", evidence="y", source="check_lookalike_domain")]
+    d = draft(flags=flags)
+    d.scam_type = "phishing"
+    assert finalise_verdict(d, RESULTS, "en", 0.55).scam_type == "other"
+
+
+async def test_knowledge_base_results_reach_the_verdict_step(make_ctx):
+    from tests.test_patterns import FakeRetriever, match
+
+    llm = FakeLLM(
+        {
+            "IntentDecision": {"intent": "analyse"},
+            "PressureAnalysis": {"tactics": []},
+            "VerdictDraft": {
+                "label": "unsure",
+                "confidence": 0.4,
+                "scam_type": None,
+                "red_flags": [],
+                "what_to_do": [],
+            },  # fmt: skip
+            "Explanation": {"explanation": "Not sure."},
+        }
+    )
+    retriever = FakeRetriever([match()])
+    analyzer = Analyzer(make_ctx(llm=llm), retriever=retriever)
+    out = await analyzer.run(normalise_text("Update your KYC now or your account is blocked"))
+
+    assert out.results[-1].tool == "search_scam_patterns"
+    assert retriever.queries[0][0].startswith("Update your KYC")
+    verdict_prompt = next(user for name, _, user in llm.calls if name == "VerdictDraft")
+    assert CERTIN in verdict_prompt
+
+
+async def test_knowledge_base_failure_does_not_break_analysis(make_ctx):
+    class Broken:
+        async def search(self, text, k=5):
+            raise ConnectionError("db down")
+
+    llm = FakeLLM(
+        {
+            "IntentDecision": {"intent": "analyse"},
+            "PressureAnalysis": {"tactics": []},
+            "VerdictDraft": {
+                "label": "unsure",
+                "confidence": 0.4,
+                "scam_type": None,
+                "red_flags": [],
+                "what_to_do": [],
+            },  # fmt: skip
+            "Explanation": {"explanation": "Not sure."},
+        }
+    )
+    out = await Analyzer(make_ctx(llm=llm), retriever=Broken()).run(normalise_text("hello"))
+    assert out.results[-1].ok is False
+    assert out.verdict.label == "unsure"

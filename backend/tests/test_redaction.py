@@ -10,6 +10,13 @@ def test_redacts_otp():
     assert r.counts["otp"] == 1
 
 
+def test_redacts_otp_written_before_the_word_otp():
+    r = redact("482913 is your OTP for txn of Rs 1,250.00 at AMAZON. Do not share it.")
+    assert "482913" not in r.text
+    assert r.text.startswith("[OTP] is your OTP")
+    assert r.counts["otp"] == 1
+
+
 def test_redacts_otp_in_hinglish_and_hindi():
     assert "7781" not in redact("bhai otp 7781 bhej do").text
     assert "552190" not in redact("आपका ओटीपी 552190 है").text

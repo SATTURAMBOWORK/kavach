@@ -9,6 +9,9 @@ __pycache__/
 node_modules/
 dist/
 
+# Original advisory PDFs downloaded by hand (we commit our condensed .md, not the originals)
+data/sources/
+
 # Secrets / local
 .env
 *.local

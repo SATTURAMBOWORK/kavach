@@ -1,0 +1,173 @@
+# Kavach scam taxonomy.
+#
+# Written by the Kavach team as working reference material — it is NOT an official source and is
+# never cited as evidence in a verdict. Official guidance lives in data/advisories/.
+# Keys must match SCAM_TYPES in backend/app/models/verdict.py (a test checks this).
+
+fake_kyc:
+  name: Fake KYC / account block
+  description: >
+    Message or call claims your bank account, card, wallet or SIM will be blocked unless you
+    "update KYC", PAN or Aadhaar through a link, app or phone call.
+  typical_phrases:
+    - "your account will be blocked today"
+    - "update your KYC / PAN immediately"
+    - "click the link to avoid suspension"
+    - "आपका खाता बंद हो जाएगा"
+  tactics: [urgency, threat, authority_impersonation, suspicious_link_request, request_sensitive_info]
+  recommended_actions:
+    - Do not click the link or call the number in the message.
+    - Check your account only through the bank's official app or the number on your card.
+    - Banks never ask for OTP, PIN or passwords by SMS or call.
+
+digital_arrest:
+  name: Digital arrest
+  description: >
+    Caller poses as police, CBI, ED, customs, narcotics or a judge, claims you are linked to a
+    crime (drugs in a parcel, money laundering, a SIM used in crime), keeps you on a video call
+    and demands money to "clear your name" or for "verification".
+  typical_phrases:
+    - "you are under digital arrest"
+    - "a parcel in your name contains drugs"
+    - "do not disconnect the video call or tell anyone"
+    - "transfer money to an RBI verification account"
+  tactics: [threat, authority_impersonation, secrecy, urgency, payment_request]
+  recommended_actions:
+    - No real agency arrests anyone on a video call or asks for money to avoid arrest.
+    - Disconnect, do not pay, and tell a family member.
+    - Report at 1930 or cybercrime.gov.in.
+
+task_job:
+  name: Task-based / part-time job fraud
+  description: >
+    Offer of easy work-from-home money for liking videos, rating hotels or reviewing products.
+    Small payouts build trust, then the victim is asked to "invest" or "recharge" to unlock
+    bigger tasks and the money is never returned.
+  typical_phrases:
+    - "earn ₹3000 daily from home"
+    - "like YouTube videos and get paid"
+    - "complete prepaid tasks to unlock your commission"
+    - "ghar baithe kamaiye"
+  tactics: [too_good_to_be_true, payment_request]
+  recommended_actions:
+    - Real jobs never ask you to pay to get paid.
+    - Stop sending money; earlier "profits" were bait.
+
+fake_courier:
+  name: Fake courier / parcel
+  description: >
+    SMS or call says a parcel is held, undeliverable or has an address problem, and asks you to
+    click a link and pay a small redelivery fee or share card details.
+  typical_phrases:
+    - "your parcel could not be delivered"
+    - "update your address within 24 hours"
+    - "pay ₹25 redelivery fee"
+  tactics: [urgency, suspicious_link_request, payment_request]
+  recommended_actions:
+    - Track parcels only on the courier's official website or app.
+    - Do not pay "fees" through links in SMS.
+
+upi_refund:
+  name: UPI refund / collect-request trick
+  description: >
+    Scammer claims to send you money, a refund or a cashback and asks you to scan a QR code,
+    approve a request or enter your UPI PIN "to receive" it — which actually sends money to them.
+  typical_phrases:
+    - "I sent you money by mistake, please return it"
+    - "enter your UPI PIN to receive the refund"
+    - "scan this QR code to get cashback"
+  tactics: [payment_request, request_sensitive_info, too_good_to_be_true]
+  recommended_actions:
+    - You never need a UPI PIN or a QR scan to receive money.
+    - Decline unknown payment requests.
+
+investment:
+  name: Investment / trading fraud
+  description: >
+    WhatsApp or Telegram "trading groups", fake apps or "experts" promising guaranteed or very
+    high returns on stocks, IPOs or crypto. Dashboards show fake profits; withdrawals are blocked
+    until more "tax" or "fees" are paid.
+  typical_phrases:
+    - "guaranteed 30% monthly returns"
+    - "join our VIP stock tips group"
+    - "pay tax to withdraw your profit"
+  tactics: [too_good_to_be_true, payment_request, authority_impersonation]
+  recommended_actions:
+    - Guaranteed high returns are a warning sign.
+    - Invest only through SEBI-registered brokers and official apps.
+
+lottery:
+  name: Lottery / prize / KBC
+  description: >
+    Message says you won a lottery, KBC prize, car or gift, and asks for a "processing fee",
+    "tax" or personal details to release it.
+  typical_phrases:
+    - "congratulations, you have won ₹25 lakh"
+    - "pay processing fee to claim your prize"
+  tactics: [too_good_to_be_true, payment_request, request_sensitive_info]
+  recommended_actions:
+    - You cannot win a lottery you never entered.
+    - Never pay a fee to receive a prize.
+
+electricity_bill:
+  name: Electricity disconnection
+  description: >
+    SMS says your power will be cut tonight because a bill was not updated, and asks you to call
+    an "electricity officer" on a mobile number, who then asks for a payment or a remote-access app.
+  typical_phrases:
+    - "your electricity connection will be disconnected tonight"
+    - "contact electricity officer immediately"
+    - "बिजली कनेक्शन काट दिया जाएगा"
+  tactics: [urgency, threat, authority_impersonation]
+  recommended_actions:
+    - Check your bill only on the electricity board's official website or app.
+    - Do not call mobile numbers given in such SMS.
+
+sextortion:
+  name: Sextortion / video-call blackmail
+  description: >
+    A stranger starts a video call (often with explicit content), records it, then threatens to
+    share the recording with family or post it unless money is paid; sometimes followed by fake
+    "police" or "YouTube officer" calls.
+  typical_phrases:
+    - "pay or I will send this video to your contacts"
+    - "your video will be uploaded"
+  tactics: [threat, secrecy, payment_request]
+  recommended_actions:
+    - Do not pay — paying leads to more demands.
+    - Keep the evidence, block the account and report at 1930 or cybercrime.gov.in.
+
+loan_app:
+  name: Instant loan app harassment
+  description: >
+    Unregulated loan apps give small loans with hidden charges, take access to contacts and
+    photos, then harass or threaten borrowers and their contacts for repayment.
+  typical_phrases:
+    - "instant loan in 5 minutes, no documents"
+    - "repay now or we will message all your contacts"
+  tactics: [too_good_to_be_true, threat]
+  recommended_actions:
+    - Borrow only from RBI-regulated banks and NBFCs.
+    - Do not give loan apps access to contacts or photos.
+
+fake_customer_care:
+  name: Fake customer care number
+  description: >
+    Scammers post fake helpline numbers online (search results, social media) for banks, airlines,
+    courier or e-commerce companies. Callers are asked to install a screen-sharing app or share
+    OTP to "process a refund".
+  typical_phrases:
+    - "install AnyDesk so I can help you"
+    - "share the OTP to process your refund"
+  tactics: [authority_impersonation, request_sensitive_info, suspicious_link_request]
+  recommended_actions:
+    - Use only the customer care number on the company's official website or app.
+    - Never install screen-sharing apps at a caller's request.
+
+other:
+  name: Other scam
+  description: A scam that does not fit any category above.
+  typical_phrases: []
+  tactics: []
+  recommended_actions:
+    - Do not click links, pay money or share OTP/PIN until you are sure.

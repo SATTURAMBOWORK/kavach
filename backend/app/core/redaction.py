@@ -20,6 +20,11 @@ _OTP = re.compile(
     r"(?i)\b(otp|one[\s-]?time[\s-]?password|verification\s+code|(?<!pin )code|pin|cvv|mpin|ओटीपी)"
     r"(\W{0,3}(?:is|:|-|=|है)?\W{0,3})(\d{3,8})(?!\d)"
 )
+# The common bank-SMS form with the code first: "482913 is your OTP for ...".
+_OTP_FIRST = re.compile(
+    r"(?i)(?<!\d)(\d{4,8})(\s+is\s+(?:your|the)\s+(?:otp|one[\s-]?time[\s-]?password|"
+    r"verification\s+code|login\s+code|code)\b)"
+)
 
 # 9–18 digits shortly after "account"/"a/c". Short masked forms like "A/c XX1234" are left alone.
 _ACCOUNT = re.compile(
@@ -114,7 +119,12 @@ def redact(text: str) -> RedactionResult:
             return "[AADHAAR]"
         return m.group(0)
 
-    out = _OTP.sub(otp, text)
+    def otp_first(m: re.Match) -> str:
+        counts["otp"] += 1
+        return f"[OTP]{m.group(2)}"
+
+    out = _OTP_FIRST.sub(otp_first, text)
+    out = _OTP.sub(otp, out)
     out = _ACCOUNT.sub(account, out)
     out = _CARD.sub(card, out)
     out = _AADHAAR.sub(aadhaar, out)

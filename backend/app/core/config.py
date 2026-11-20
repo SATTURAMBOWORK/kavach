@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, SecretStr
@@ -46,6 +47,17 @@ class Settings(BaseSettings):
 
     # Cache TTL for external lookups (domain age, redirects), in seconds.
     cache_ttl: int = 24 * 60 * 60
+
+    # Knowledge base (RAG). Embeddings via any Jina-compatible API.
+    jina_api_key: SecretStr | None = None
+    embedding_base_url: str = "https://api.jina.ai/v1"
+    embedding_model: str = "jina-embeddings-v3"
+    embedding_dims: int = 1024
+    # Repo-root data/ folder locally; /data inside the Docker image (mounted by compose).
+    kb_data_dir: Path = Path(__file__).resolve().parents[3] / "data"
+    rag_top_k: int = 5
+    # Vector matches below this cosine similarity are ignored unless they also match keywords.
+    rag_min_similarity: float = 0.45
 
 
 @lru_cache

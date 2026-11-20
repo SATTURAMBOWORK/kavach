@@ -1,0 +1,57 @@
+from datetime import date
+
+from app.rag.retrieve import Match
+from app.tools.patterns import search_scam_patterns
+
+CERTIN = "https://www.csk.gov.in/documents/CERT-In-NCSAM-Book_2025-10-01.pdf"
+
+
+def match(kind="advisory", similarity=0.8, keyword_hit=False, **kw) -> Match:
+    base = dict(
+        chunk_id=1, kind=kind, title="Cyber Security Best Practices for Senior Citizens",
+        section="Smishing (SMS phishing)", content="Avoid clicking unfamiliar links...",
+        source_url=CERTIN if kind == "advisory" else None, publisher="CERT-In",
+        published=date(2025, 10, 1), scam_types=["fake_kyc"], label=None,
+        similarity=similarity, keyword_hit=keyword_hit, score=0.03,
+    )  # fmt: skip
+    base.update(kw)
+    return Match(**base)
+
+
+class FakeRetriever:
+    def __init__(self, matches):
+        self.matches = matches
+        self.queries = []
+
+    async def search(self, text, k=5):
+        self.queries.append((text, k))
+        return self.matches
+
+
+async def test_reports_advisories_and_examples():
+    retriever = FakeRetriever([
+        match(),
+        match(kind="example", chunk_id=2, label="scam", scam_types=["fake_kyc"], similarity=0.7),
+    ])  # fmt: skip
+    r = await search_scam_patterns("your account will be blocked", retriever)
+    assert r.ok
+    assert r.data["advisories"][0]["source_url"] == CERTIN
+    assert r.data["similar_examples"][0]["scam_type"] == "fake_kyc"
+    assert "CERT-In" in r.summary and "fake_kyc ×1" in r.summary
+
+
+async def test_weak_matches_are_ignored_unless_keywords_match():
+    retriever = FakeRetriever([
+        match(similarity=0.2),
+        match(kind="example", chunk_id=3, label="genuine", scam_types=[], similarity=0.1,
+              keyword_hit=True),
+    ])  # fmt: skip
+    r = await search_scam_patterns("hello", retriever, min_similarity=0.45)
+    assert r.data["advisories"] == []
+    assert len(r.data["similar_examples"]) == 1
+    assert "genuine ×1" in r.summary
+
+
+async def test_no_matches():
+    r = await search_scam_patterns("hello", FakeRetriever([]))
+    assert r.summary == "No closely matching advisories or known examples"

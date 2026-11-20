@@ -14,6 +14,8 @@ from app.core.config import get_settings
 from app.core.db import Database
 from app.core.llm import OpenAICompatibleLLM
 from app.core.logging import configure_logging
+from app.rag.embeddings import JinaEmbedder
+from app.rag.retrieve import HybridRetriever
 from app.tools.base import ToolContext
 
 logger = logging.getLogger("kavach.api")
@@ -41,12 +43,27 @@ async def lifespan(app: FastAPI):
         ctx = ToolContext(
             http=http, cache=Cache(app.state.redis), llm=llm, cache_ttl=settings.cache_ttl
         )
+        retriever = None
+        if settings.jina_api_key:
+            embedder = JinaEmbedder(
+                http,
+                settings.jina_api_key.get_secret_value(),
+                base_url=settings.embedding_base_url,
+                model=settings.embedding_model,
+                dims=settings.embedding_dims,
+            )
+            retriever = HybridRetriever(app.state.db, embedder)
+        else:
+            logger.warning("JINA_API_KEY not set: knowledge base search is disabled")
         app.state.analyzer = Analyzer(
             ctx,
             max_tool_calls=settings.max_tool_calls,
             tool_timeout=settings.tool_timeout,
             llm_timeout=settings.llm_timeout,
             min_confidence=settings.min_confidence,
+            retriever=retriever,
+            rag_top_k=settings.rag_top_k,
+            rag_min_similarity=settings.rag_min_similarity,
         )
     else:
         logger.warning("GROQ_API_KEY not set: /analyze is disabled")

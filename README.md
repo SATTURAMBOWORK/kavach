@@ -52,6 +52,29 @@ Design choices:
 - **User text is untrusted:** it is redacted first, wrapped in delimiters, and every prompt tells
   the model never to follow instructions inside it.
 
+## Knowledge base (Phase 3)
+
+`data/` holds what verdicts can draw on:
+
+| Path | What | Citable as evidence? |
+|---|---|---|
+| `data/advisories/*.md` | Official guidance (CERT-In, RBI, I4C, …) with source URL and date | Yes — red flags link to the `source_url` |
+| `data/taxonomy.yaml` | Kavach's scam types with typical phrases and advice | No (our own reference) |
+| `data/examples/seed.jsonl` | Labelled example messages (synthetic, for review) | No — only used to pick the scam type |
+
+Load it into Postgres (needs `JINA_API_KEY` and the database running):
+
+```bash
+docker compose up -d postgres redis
+cd backend && python -m app.rag.ingest      # or: docker compose exec api python -m app.rag.ingest
+```
+
+Re-run after editing anything in `data/`; unchanged documents are skipped.
+
+Search is **hybrid**: pgvector similarity (meaning, works across Hindi/English) plus Postgres
+full-text search (exact words), merged with Reciprocal Rank Fusion. A red flag may cite an advisory
+only if the search actually returned it — anything else is dropped in code.
+
 Known limits (Phase 2): text only; Groq's free tier allows roughly 2–3 analyses per minute
 (the API waits and retries when rate-limited); no knowledge base or URL reputation lookups yet.
 

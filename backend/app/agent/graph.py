@@ -1,6 +1,6 @@
 """The analyse flow as a LangGraph graph:
 
-    classify_intent -> plan_checks -> run_tools -> decide_verdict -> explain
+    classify_intent -> plan_checks -> run_tools -> retrieve_patterns -> decide_verdict -> explain
 
 Tool selection is rule-based on the extracted entities rather than left to the LLM: it is cheaper,
 predictable, and scammer-written text can't talk the agent into calling (or skipping) a tool.
@@ -21,10 +21,11 @@ from pydantic import BaseModel, Field
 from app.agent.prompts import EXPLAIN_SYSTEM, INTENT_SYSTEM, VERDICT_SYSTEM, wrap_untrusted
 from app.core.llm import LLMError
 from app.models.inputs import NormalisedInput
-from app.models.verdict import Intent, Label, RedFlag, Verdict
-from app.tools import domain_age, expand_url, lookalike, pressure
+from app.models.verdict import SCAM_TYPES, Intent, Label, RedFlag, Verdict
+from app.tools import domain_age, expand_url, lookalike, patterns, pressure
 from app.tools.base import ToolContext, ToolResult, registrable_domain
 from app.tools.known_domains import URL_SHORTENERS
+from app.tools.patterns import Retriever
 
 logger = logging.getLogger(__name__)
 
@@ -111,12 +112,22 @@ def finalise_verdict(
     draft: VerdictDraft, results: list[ToolResult], language: str, min_confidence: float
 ) -> Verdict:
     """Enforce the product rules on the model's draft instead of trusting it to follow them."""
-    evidence_tools = {r.tool for r in results if r.ok}
-    flags = [f for f in draft.red_flags if f.source in evidence_tools and f.evidence.strip()]
+    # Valid sources: a tool that ran successfully, or an advisory the knowledge base returned.
+    valid_sources = {r.tool for r in results if r.ok} | {
+        a["source_url"]
+        for r in results
+        if r.tool == patterns.NAME and r.ok
+        for a in r.data.get("advisories", [])
+    }
+    flags = [f for f in draft.red_flags if f.source in valid_sources and f.evidence.strip()]
     if len(flags) < len(draft.red_flags):
         logger.info(
             "dropped unsupported red flags", extra={"dropped": len(draft.red_flags) - len(flags)}
         )
+
+    scam_type = draft.scam_type
+    if scam_type is not None and scam_type not in SCAM_TYPES:
+        scam_type = "other"
 
     label = draft.label
     if label in ("scam", "suspicious") and not flags:
@@ -127,7 +138,7 @@ def finalise_verdict(
     return Verdict(
         label=label,
         confidence=round(draft.confidence, 2),
-        scam_type=draft.scam_type if label in ("scam", "suspicious", "unsure") else None,
+        scam_type=scam_type if label in ("scam", "suspicious", "unsure") else None,
         red_flags=flags,
         what_to_do=[s for s in draft.what_to_do if s.strip()][:5] or _DEFAULT_STEPS[language],
         language=language,
@@ -143,12 +154,18 @@ class Analyzer:
         tool_timeout: float = 8.0,
         llm_timeout: float = 30.0,
         min_confidence: float = 0.55,
+        retriever: Retriever | None = None,
+        rag_top_k: int = 5,
+        rag_min_similarity: float = 0.45,
     ) -> None:
         self.ctx = ctx
         self.max_tool_calls = max_tool_calls
         self.tool_timeout = tool_timeout
         self.llm_timeout = llm_timeout
         self.min_confidence = min_confidence
+        self.retriever = retriever
+        self.rag_top_k = rag_top_k
+        self.rag_min_similarity = rag_min_similarity
         self.graph = self._build()
 
     async def run(self, inp: NormalisedInput) -> AnalysisResult:
@@ -165,12 +182,14 @@ class Analyzer:
         g.add_node("classify_intent", self.classify_intent)
         g.add_node("plan_checks", self.plan_checks)
         g.add_node("run_tools", self.run_tools)
+        g.add_node("retrieve_patterns", self.retrieve_patterns)
         g.add_node("decide_verdict", self.decide_verdict)
         g.add_node("explain", self.explain)
         g.add_edge(START, "classify_intent")
         g.add_edge("classify_intent", "plan_checks")
         g.add_edge("plan_checks", "run_tools")
-        g.add_edge("run_tools", "decide_verdict")
+        g.add_edge("run_tools", "retrieve_patterns")
+        g.add_edge("retrieve_patterns", "decide_verdict")
         g.add_edge("decide_verdict", "explain")
         g.add_edge("explain", END)
         return g.compile()
@@ -205,6 +224,28 @@ class Analyzer:
         if queue:
             logger.info("tool budget reached", extra={"skipped": len(queue)})
         return {"results": results}
+
+    async def retrieve_patterns(self, state: AgentState) -> AgentState:
+        if self.retriever is None:
+            return {}  # knowledge base not configured
+        try:
+            async with asyncio.timeout(self.tool_timeout):
+                result = await patterns.search_scam_patterns(
+                    state["input"].text,
+                    self.retriever,
+                    k=self.rag_top_k,
+                    min_similarity=self.rag_min_similarity,
+                )
+        except Exception as exc:
+            logger.warning("knowledge base search failed", extra={"error": repr(exc)})
+            result = ToolResult(
+                tool=patterns.NAME,
+                input="message",
+                ok=False,
+                summary="Knowledge base search failed",
+                error=repr(exc),
+            )
+        return {"results": [*state["results"], result]}
 
     async def decide_verdict(self, state: AgentState) -> AgentState:
         inp = state["input"]
