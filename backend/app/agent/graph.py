@@ -155,8 +155,9 @@ class Analyzer:
         llm_timeout: float = 30.0,
         min_confidence: float = 0.55,
         retriever: Retriever | None = None,
-        rag_top_k: int = 5,
-        rag_min_similarity: float = 0.45,
+        rag_top_k: int = 3,
+        rag_min_similarity: float = 0.25,
+        rag_min_similarity_advisory: float = 0.20,
     ) -> None:
         self.ctx = ctx
         self.max_tool_calls = max_tool_calls
@@ -166,6 +167,7 @@ class Analyzer:
         self.retriever = retriever
         self.rag_top_k = rag_top_k
         self.rag_min_similarity = rag_min_similarity
+        self.rag_min_similarity_advisory = rag_min_similarity_advisory
         self.graph = self._build()
 
     async def run(self, inp: NormalisedInput) -> AnalysisResult:
@@ -235,6 +237,7 @@ class Analyzer:
                     self.retriever,
                     k=self.rag_top_k,
                     min_similarity=self.rag_min_similarity,
+                    min_similarity_advisory=self.rag_min_similarity_advisory,
                 )
         except Exception as exc:
             logger.warning("knowledge base search failed", extra={"error": repr(exc)})

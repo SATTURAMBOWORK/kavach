@@ -11,15 +11,19 @@ EXCERPT_CHARS = 500
 
 
 class Retriever(Protocol):
-    async def search(self, text: str, k: int = 5) -> list[Match]: ...
+    async def search(self, text: str, k: int = 3) -> list[Match]: ...
 
 
 async def search_scam_patterns(
-    text: str, retriever: Retriever, k: int = 5, min_similarity: float = 0.45
+    text: str,
+    retriever: Retriever,
+    k: int = 3,
+    min_similarity: float = 0.25,
+    min_similarity_advisory: float = 0.20,
 ) -> ToolResult:
     matches = [
         m for m in await retriever.search(text, k=k)
-        if m.similarity >= min_similarity or m.keyword_hit
+        if m.similarity >= (min_similarity_advisory if m.kind == "advisory" else min_similarity)
     ]  # fmt: skip
     advisories = [m for m in matches if m.kind == "advisory" and m.source_url]
     examples = [m for m in matches if m.kind == "example"]

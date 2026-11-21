@@ -55,9 +55,13 @@ class Settings(BaseSettings):
     embedding_dims: int = 1024
     # Repo-root data/ folder locally; /data inside the Docker image (mounted by compose).
     kb_data_dir: Path = Path(__file__).resolve().parents[3] / "data"
-    rag_top_k: int = 5
-    # Vector matches below this cosine similarity are ignored unless they also match keywords.
-    rag_min_similarity: float = 0.45
+    rag_top_k: int = 3  # per kind: up to 3 advisories + 3 examples
+    # Matches below these query-to-passage cosine similarities are dropped. Calibrated on Jina v3:
+    # relevant examples scored 0.25-0.52 and unrelated ones below 0.15. Advisories are written as
+    # advice, not as scam messages, so relevant ones score lower (0.21-0.52). Keyword hits alone
+    # are not enough (common words like "account" match almost everything).
+    rag_min_similarity: float = 0.25
+    rag_min_similarity_advisory: float = 0.20
 
 
 @lru_cache

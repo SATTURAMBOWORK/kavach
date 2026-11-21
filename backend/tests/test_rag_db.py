@@ -79,13 +79,17 @@ async def test_ingest_is_rerunnable_and_search_finds_relevant_chunks(conn):
     )
     try:
         matches = await HybridRetriever(db, embedder).search(
-            "Do not scan QR codes received from strangers", k=5
+            "Do not scan QR codes received from strangers", k=3
         )
     finally:
         await db.close()
 
-    assert matches
-    top = matches[0]
-    assert top.kind == "advisory"
+    advisories = [m for m in matches if m.kind == "advisory"]
+    examples = [m for m in matches if m.kind == "example"]
+    # Advisories and examples get separate slots, so examples can't crowd out guidance.
+    assert len(advisories) == 3 and len(examples) == 3
+    top = advisories[0]
     assert top.section == "Quishing (QR code fraud)"
     assert top.keyword_hit and top.similarity > 0
+    # Keyword-only matches still carry a real similarity score.
+    assert all(m.similarity != 0 for m in matches)

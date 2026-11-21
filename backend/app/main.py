@@ -64,6 +64,7 @@ async def lifespan(app: FastAPI):
             retriever=retriever,
             rag_top_k=settings.rag_top_k,
             rag_min_similarity=settings.rag_min_similarity,
+            rag_min_similarity_advisory=settings.rag_min_similarity_advisory,
         )
     else:
         logger.warning("GROQ_API_KEY not set: /analyze is disabled")

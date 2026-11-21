@@ -32,7 +32,7 @@ class Match(BaseModel):
     published: date | None
     scam_types: list[str]
     label: str | None
-    similarity: float  # cosine similarity from vector search (0 if only a keyword match)
+    similarity: float  # cosine similarity between the query and this chunk
     keyword_hit: bool
     score: float  # fused RRF score
 
@@ -68,28 +68,40 @@ class HybridRetriever:
         self.embedder = embedder
         self.candidates = candidates
 
-    async def search(self, text: str, k: int = 5) -> list[Match]:
+    async def search(self, text: str, k: int = 3) -> list[Match]:
+        """Top `k` advisories and top `k` examples. Searched separately so the (many) examples
+        can never crowd out the official guidance."""
         [qvec] = await self.embedder.embed([text[:2000]], "query")
+        vec = to_vector_literal(qvec)
+        tsq = build_tsquery(text)
         pool = await self.db.pool()
+        matches: list[Match] = []
+        for kind in ("advisory", "example"):
+            matches += await self._search_kind(pool, kind, vec, tsq, k)
+        return matches
 
+    async def _search_kind(self, pool, kind: str, vec: str, tsq: str | None, k: int) -> list[Match]:
         vector_rows = await pool.fetch(
-            f"SELECT {_COLUMNS}, 1 - (embedding <=> $1::vector) AS similarity "
-            "FROM kb_chunks ORDER BY embedding <=> $1::vector LIMIT $2",
-            to_vector_literal(qvec),
+            f"SELECT {_COLUMNS}, 1 - (embedding <=> $1::vector) AS similarity FROM kb_chunks "
+            "WHERE kind = $3 ORDER BY embedding <=> $1::vector LIMIT $2",
+            vec,
             self.candidates,
+            kind,
         )
         keyword_rows = []
-        if tsq := build_tsquery(text):
+        if tsq:
             keyword_rows = await pool.fetch(
-                f"SELECT {_COLUMNS}, ts_rank_cd(tsv, q) AS rank "
-                "FROM kb_chunks, to_tsquery('simple', $1) AS q WHERE tsv @@ q "
-                "ORDER BY rank DESC LIMIT $2",
+                f"SELECT {_COLUMNS}, 1 - (embedding <=> $3::vector) AS similarity "
+                "FROM kb_chunks, to_tsquery('simple', $1) AS q WHERE tsv @@ q AND kind = $4 "
+                "ORDER BY ts_rank_cd(tsv, q) DESC LIMIT $2",
                 tsq,
                 self.candidates,
+                vec,
+                kind,
             )
 
         rows = {r["id"]: r for r in [*keyword_rows, *vector_rows]}
-        similarity = {r["id"]: float(r["similarity"]) for r in vector_rows}
+        similarity = {cid: float(r["similarity"]) for cid, r in rows.items()}
         keyword_ids = {r["id"] for r in keyword_rows}
         scores = rrf([[r["id"] for r in vector_rows], [r["id"] for r in keyword_rows]])
 

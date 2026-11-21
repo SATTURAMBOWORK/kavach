@@ -40,16 +40,25 @@ async def test_reports_advisories_and_examples():
     assert "CERT-In" in r.summary and "fake_kyc ×1" in r.summary
 
 
-async def test_weak_matches_are_ignored_unless_keywords_match():
+async def test_weak_matches_are_ignored_even_with_keyword_hits():
     retriever = FakeRetriever([
-        match(similarity=0.2),
-        match(kind="example", chunk_id=3, label="genuine", scam_types=[], similarity=0.1,
-              keyword_hit=True),
+        match(similarity=0.15, keyword_hit=True),
+        match(kind="example", chunk_id=3, label="genuine", scam_types=[], similarity=0.3),
     ])  # fmt: skip
-    r = await search_scam_patterns("hello", retriever, min_similarity=0.45)
+    r = await search_scam_patterns("hello", retriever, min_similarity=0.25)
     assert r.data["advisories"] == []
     assert len(r.data["similar_examples"]) == 1
     assert "genuine ×1" in r.summary
+
+
+async def test_advisories_have_their_own_lower_cutoff():
+    retriever = FakeRetriever([
+        match(similarity=0.21),
+        match(kind="example", chunk_id=2, label="scam", scam_types=["lottery"], similarity=0.21),
+    ])  # fmt: skip
+    r = await search_scam_patterns("x", retriever, min_similarity=0.25, min_similarity_advisory=0.2)
+    assert len(r.data["advisories"]) == 1
+    assert r.data["similar_examples"] == []
 
 
 async def test_no_matches():
