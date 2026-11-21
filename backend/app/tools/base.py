@@ -2,7 +2,7 @@ import asyncio
 import ipaddress
 import socket
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
@@ -46,6 +46,12 @@ class ToolContext:
     llm: LLMClient
     cache_ttl: int = 24 * 60 * 60
     resolver: Resolver = resolve_host
+    # Community reports (Postgres). None: report lookups are skipped.
+    reports: Any = None
+    # Link-reputation providers that have API keys (see tools/url_reputation.py).
+    url_checkers: list[Any] = field(default_factory=list)
+    # A value counts as "reported" once this many different people reported it.
+    report_min_reporters: int = 3
 
 
 def registrable_domain(host: str) -> str | None:

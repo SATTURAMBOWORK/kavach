@@ -94,6 +94,16 @@ at the 1930 helpline or cybercrime.gov.in, report fraud calls/SMS on Chakshu \
 (sancharsaathi.gov.in), verify by calling the official number printed on your card or the \
 official website.
 
+Links, phone numbers and UPI IDs:
+- `check_url_reputation`: a link listed by Safe Browsing, VirusTotal or URLhaus is strong \
+evidence. "Not on known blocklists" is NOT evidence of safety (new scam sites aren't listed yet).
+- `check_phone_number` / `check_upi_handle`: a foreign number claiming to be an Indian bank, \
+police or government office is a red flag. Bait words in a UPI ID's name (refund, cashback, \
+kyc, rbi...) are a red flag when the message asks the user to pay, approve a request or enter \
+a PIN. A UPI ID or number on its own is not a red flag.
+- Community reports are unverified. Cite them only when `reported` is true (several different \
+people reported it); a count below that is not evidence.
+
 Screenshots and recordings:
 - `read_screenshot` describes what the screenshot shows. Its `observations` are evidence you may \
 cite, e.g. a payment "success" screen whose transaction/UTR reference is missing or "pending" \

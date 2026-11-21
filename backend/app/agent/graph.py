@@ -19,10 +19,12 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from app.agent.prompts import EXPLAIN_SYSTEM, INTENT_SYSTEM, VERDICT_SYSTEM, wrap_untrusted
+from app.core.identifiers import url_host
 from app.core.llm import LLMError
 from app.models.inputs import NormalisedInput
 from app.models.verdict import SCAM_TYPES, Intent, Label, RedFlag, Verdict
-from app.tools import domain_age, expand_url, lookalike, patterns, pressure
+from app.tools import domain_age, expand_url, lookalike, patterns, phone, pressure, upi
+from app.tools import url_reputation as url_reputation_tool
 from app.tools.base import ToolContext, ToolResult, registrable_domain
 from app.tools.known_domains import URL_SHORTENERS
 from app.tools.patterns import Retriever
@@ -80,8 +82,10 @@ class AnalysisResult:
     results: list[ToolResult]
 
 
-def plan_checks_for(inp: NormalisedInput) -> list[Call]:
-    """Which tools to run, most important first. The caller enforces the call budget."""
+def plan_checks_for(inp: NormalisedInput, url_reputation: bool = False) -> list[Call]:
+    """Which tools to run, most important first. The caller enforces the call budget.
+    `url_reputation`: a link-reputation provider or the community-reports store is configured.
+    Phone numbers and UPI IDs are always checked (offline, plus reports if available)."""
     calls: list[Call] = [(pressure.NAME, "message")]
     for url in inp.entities.urls:
         host = urlsplit(url if "://" in url else "http://" + url).hostname or ""
@@ -93,10 +97,19 @@ def plan_checks_for(inp: NormalisedInput) -> list[Call]:
         calls.append((lookalike.NAME, domain))
         if not lookalike.is_trusted_domain(domain):
             calls.append((domain_age.NAME, domain))
+    if url_reputation:
+        for url in inp.entities.urls:
+            host = url_host(url) or ""
+            if registrable_domain(host) not in URL_SHORTENERS and not lookalike.is_trusted_domain(
+                host
+            ):
+                calls.append((url_reputation_tool.NAME, url))
+    calls += [(upi.NAME, u) for u in inp.entities.upi_ids]
+    calls += [(phone.NAME, n) for n in inp.entities.phone_numbers]
     return calls
 
 
-def follow_ups(result: ToolResult) -> list[Call]:
+def follow_ups(result: ToolResult, url_reputation: bool = False) -> list[Call]:
     """Checks triggered by another tool's result."""
     if result.tool == expand_url.NAME and result.ok and result.data.get("redirected"):
         final = result.data.get("final_domain")
@@ -104,6 +117,8 @@ def follow_ups(result: ToolResult) -> list[Call]:
             calls = [(lookalike.NAME, final)]
             if not lookalike.is_trusted_domain(final):
                 calls.append((domain_age.NAME, final))
+                if url_reputation and result.data.get("final_url"):
+                    calls.append((url_reputation_tool.NAME, result.data["final_url"]))
             return calls
     return []
 
@@ -208,8 +223,13 @@ class Analyzer:
         )
         return {"intent": decision.intent}
 
+    @property
+    def _url_reputation_enabled(self) -> bool:
+        return bool(self.ctx.url_checkers) or self.ctx.reports is not None
+
     async def plan_checks(self, state: AgentState) -> AgentState:
-        return {"plan": plan_checks_for(state["input"])}
+        plan = plan_checks_for(state["input"], url_reputation=self._url_reputation_enabled)
+        return {"plan": plan}
 
     async def run_tools(self, state: AgentState) -> AgentState:
         queue = list(state["plan"])
@@ -226,7 +246,7 @@ class Analyzer:
             done = await asyncio.gather(*(self._run_one(c, state["input"]) for c in batch))
             results.extend(done)
             for r in done:
-                queue.extend(follow_ups(r))
+                queue.extend(follow_ups(r, self._url_reputation_enabled))
         if queue:
             logger.info("tool budget reached", extra={"skipped": len(queue)})
         return {"results": [*prior, *results]}
@@ -297,6 +317,12 @@ class Analyzer:
                     return await domain_age.get_domain_age(arg, self.ctx)
                 if name == expand_url.NAME:
                     return await expand_url.expand_short_url(arg, self.ctx)
+                if name == url_reputation_tool.NAME:
+                    return await url_reputation_tool.check_url_reputation(arg, self.ctx)
+                if name == upi.NAME:
+                    return await upi.check_upi_handle(arg, self.ctx)
+                if name == phone.NAME:
+                    return await phone.check_phone_number(arg, self.ctx)
             raise ValueError(f"unknown tool {name}")
         except Exception as exc:
             # Errors become results, so the verdict step sees that the check couldn't be done.

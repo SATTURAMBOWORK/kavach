@@ -8,16 +8,19 @@ from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 
 from app.agent.graph import Analyzer
-from app.api import analyze, health
+from app.api import analyze, health, reports
 from app.core.cache import Cache
 from app.core.config import get_settings
 from app.core.db import Database
 from app.core.llm import OpenAICompatibleLLM
 from app.core.logging import configure_logging
+from app.core.ratelimit import RateLimiter
 from app.core.stt import WhisperTranscriber
 from app.rag.embeddings import JinaEmbedder
 from app.rag.retrieve import HybridRetriever
+from app.reports.store import ReportStore
 from app.tools.base import ToolContext
+from app.tools.url_reputation import SafeBrowsing, URLhaus, VirusTotal
 
 logger = logging.getLogger("kavach.api")
 
@@ -29,6 +32,8 @@ async def lifespan(app: FastAPI):
     app.state.db = Database(settings.database_url)
     app.state.redis = Redis.from_url(settings.redis_url, decode_responses=True)
     http = httpx.AsyncClient(timeout=settings.tool_timeout)
+    app.state.reports = ReportStore(app.state.db, window_days=settings.report_window_days)
+    app.state.rate_limiter = RateLimiter(app.state.redis)
 
     app.state.analyzer = None
     app.state.vision_llm = None
@@ -59,7 +64,17 @@ async def lifespan(app: FastAPI):
             timeout=settings.stt_timeout,
         )
         ctx = ToolContext(
-            http=http, cache=Cache(app.state.redis), llm=llm, cache_ttl=settings.cache_ttl
+            http=http,
+            cache=Cache(app.state.redis),
+            llm=llm,
+            cache_ttl=settings.cache_ttl,
+            reports=app.state.reports,
+            url_checkers=url_checkers(settings),
+            report_min_reporters=settings.report_min_reporters,
+        )
+        logger.info(
+            "link reputation providers",
+            extra={"providers": [c.name for c in ctx.url_checkers] or "none (reports only)"},
         )
         retriever = None
         if settings.jina_api_key:
@@ -94,6 +109,15 @@ async def lifespan(app: FastAPI):
     await app.state.redis.aclose()
 
 
+def url_checkers(settings) -> list:
+    keys = [
+        (settings.safe_browsing_api_key, SafeBrowsing),
+        (settings.virustotal_api_key, VirusTotal),
+        (settings.urlhaus_auth_key, URLhaus),
+    ]
+    return [cls(key.get_secret_value()) for key, cls in keys if key]
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(title="Kavach API", version="0.1.0", lifespan=lifespan)
@@ -122,6 +146,7 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(analyze.router)
+    app.include_router(reports.router)
     return app
 
 

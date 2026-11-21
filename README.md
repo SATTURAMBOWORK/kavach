@@ -7,8 +7,9 @@ you through recovery.
 
 > Kavach helps you judge risk; it isn't the police or your bank. In an emergency call **1930**.
 
-**Status:** Phase 5 (multimodal) — `POST /analyze` checks pasted text, screenshots and call
-recordings, backed by official advisories, with an evaluation suite that measures accuracy.
+**Status:** Phase 6 — `POST /analyze` checks pasted text, screenshots and call recordings,
+looks up links, phone numbers and UPI IDs, and cites official advisories. `POST /reports` lets
+users report scammers. An evaluation suite measures accuracy.
 See [PHASES.md](PHASES.md) for progress and [SCAM_SHIELD_SPEC.md](SCAM_SHIELD_SPEC.md) for the
 full plan.
 
@@ -104,6 +105,28 @@ in Urdu script (a known quirk), Kavach transcribes it again as Hindi.
 Privacy: the vision and speech models see the original file (unavoidable). Everything derived
 from it is redacted before it is logged or sent anywhere else, and files are never stored.
 
+## Links, numbers, UPI IDs and community reports (Phase 6)
+
+| Tool | What it checks | Needs |
+|---|---|---|
+| `check_url_reputation` | Google Safe Browsing, VirusTotal and URLhaus blocklists, plus Kavach users' reports of the website. Lookups only: links are never submitted for scanning. Cached 24 h. | Each provider only if its free key is in `.env`; reports work without any key |
+| `check_phone_number` | Country and line type (mobile, landline, VoIP, ...) offline via libphonenumber. A foreign number posing as an Indian bank or police is called out. Plus reports. | Nothing |
+| `check_upi_handle` | Valid format, which app/bank the handle belongs to, bait words in the name ("refund", "cashback", "rbi"...). Plus reports. | Nothing |
+
+Anyone can report a scammer's number, UPI ID or link:
+
+```bash
+curl -X POST http://localhost:8000/reports -H "content-type: application/json"   -d '{"kind": "phone", "value": "+92 300 1234567", "scam_type": "digital_arrest"}'
+```
+
+Reports are unverified, so they're handled carefully:
+- A value only counts as reported once **3 different people** have reported it (in the last 180
+  days). Below that, Kavach says "too few reports to be confirmed" and the verdict may not cite it.
+- Reporters are stored only as a salted hash of their IP. The same person reporting twice
+  counts once, and there are no free-text notes.
+- 10 reports per hour and 30 per day per IP. If Redis is down, reporting pauses rather than
+  running unlimited. Official websites can't be reported.
+
 ## Evaluation (Phase 4)
 
 `python evals/run.py` measures accuracy against 60 labelled messages and compares the agent with
@@ -111,8 +134,7 @@ a single-prompt baseline. Latest results are in [evals/RESULTS.md](evals/RESULTS
 are in [evals/README.md](evals/README.md).
 
 Known limits: Groq's free tier allows roughly 1–2 analyses per minute
-(the API waits and retries when rate-limited); no URL reputation lookups yet (Phase 6);
-Romanised Hindi ("Hinglish") is answered in English.
+(the API waits and retries when rate-limited); Romanised Hindi ("Hinglish") is answered in English.
 
 ## Run with Docker
 

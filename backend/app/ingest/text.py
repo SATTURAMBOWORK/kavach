@@ -3,6 +3,7 @@
 import re
 from urllib.parse import urlsplit
 
+from app.core.identifiers import normalise_phone
 from app.core.redaction import redact
 from app.models.inputs import Entities, NormalisedInput
 from app.models.verdict import Language
@@ -21,6 +22,8 @@ _UPI = re.compile(
 )
 _PHONE = re.compile(r"(?<![\d+])(?:\+?91[\s-]?|0)?([6-9](?:[\s-]?\d){9})(?!\d)")
 _TOLL_FREE = re.compile(r"(?<!\d)(1800(?:[\s-]?\d){6,7})(?!\d)")
+# Foreign numbers ("+92 300 1234567"): written with a country code other than +91.
+_INTL_PHONE = re.compile(r"(?<![\w+])(\+(?!91)[1-9]\d{0,2}(?:[\s-]?\d){6,12})(?![\d-])")
 _AMOUNT = re.compile(
     r"(?i)(?:₹|\brs\.?|\binr)\s*(\d[\d,]*(?:\.\d{1,2})?)|(\d[\d,]*(?:\.\d{1,2})?)\s*(?:rupees|/-)"
 )
@@ -76,8 +79,11 @@ def extract_entities(text: str) -> Entities:
             urls.append((host + (m.group(2) or "")).rstrip(_TRAILING))
             domains.append(host)
 
-    phones = ["+91" + re.sub(r"\D", "", m.group(1)) for m in _PHONE.finditer(text)]
-    phones += [re.sub(r"\D", "", m.group(1)) for m in _TOLL_FREE.finditer(text)]
+    # Foreign numbers first, then blank them out so their digits aren't read as Indian ones.
+    phones = [e164 for m in _INTL_PHONE.finditer(text) if (e164 := normalise_phone(m.group(1)))]
+    local = _INTL_PHONE.sub(" ", text)
+    phones += ["+91" + re.sub(r"\D", "", m.group(1)) for m in _PHONE.finditer(local)]
+    phones += [re.sub(r"\D", "", m.group(1)) for m in _TOLL_FREE.finditer(local)]
 
     amounts = ["₹" + (m.group(1) or m.group(2)) for m in _AMOUNT.finditer(text)]
 

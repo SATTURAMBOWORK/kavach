@@ -11,7 +11,7 @@ own commit and push before the next one starts. The full product spec is in
 | 3 | Knowledge base + RAG | Verdicts backed by official advisories | ✅ Done (needs more advisories) |
 | 4 | Evaluation v1 | Measure how accurate Kavach is | ✅ Done (baseline run to finish) |
 | 5 | Multimodal | Screenshots, call recordings, Hindi | 🚧 Code done — live test pending |
-| 6 | Reputation tools + reports | Check links/UPI IDs/numbers against real databases | |
+| 6 | Reputation tools + reports | Check links/UPI IDs/numbers against real databases | 🚧 Code done — live test pending |
 | 7 | Recovery mode | Guided help after losing money | |
 | 8 | Frontend | The full user-facing app | |
 | 9 | Hardening | Security, privacy, tracing, load testing | |
@@ -169,7 +169,23 @@ the most important phases.
 
 ---
 
-## Phase 6 — Reputation tools + community reports
+## Phase 6 — Reputation tools + community reports 🚧
+
+> **Status:** code done and tested (39 unit tests + 3 against real Postgres). `/reports` and the
+> phone/UPI/report lookups were tested live. Still to do: a full `/analyze` run once the Groq
+> daily token limit resets, and a check of the link-reputation providers with real keys (none
+> are set yet; links are checked against community reports only).
+>
+> **Design choices:**
+> - Reports are unverified, so a value only counts as reported after **3 different people**
+>   report it (last 180 days). Reporters are stored as salted IP hashes, with no notes.
+> - `/reports` fails closed: if Redis is down, reporting pauses instead of being unlimited.
+> - Official domains can't be reported.
+> - Links are only *looked up*, never submitted (submitting to VirusTotal would make the link
+>   public).
+> - A clean blocklist result is never presented as "safe".
+> - Foreign numbers (+92, +44...) are now extracted from messages too; before, only Indian
+>   numbers were.
 
 **Goal:** check links, UPI IDs and phone numbers against real databases and against reports from
 other users.
@@ -184,8 +200,8 @@ other users.
   removes duplicates.
 - **Redis caching** (24 hours) so the same link isn't looked up again and again.
 
-**Needs from you:** free API keys for Google Safe Browsing and/or VirusTotal (optional; tools that
-have no key are skipped).
+**Needs from you (optional):** free keys for Google Safe Browsing, VirusTotal and/or URLhaus
+in `.env` (see `.env.example`). Any provider without a key is skipped.
 
 ---
 

@@ -46,6 +46,19 @@ class Settings(BaseSettings):
     max_image_bytes: int = 10 * 1024 * 1024
     max_audio_bytes: int = 15 * 1024 * 1024  # roughly 15 minutes of a typical voice note
 
+    # Link reputation (Phase 6). Each provider is used only if its free key is set.
+    safe_browsing_api_key: SecretStr | None = None
+    virustotal_api_key: SecretStr | None = None
+    urlhaus_auth_key: SecretStr | None = None
+
+    # Community reports (POST /reports)
+    report_min_reporters: int = 3  # distinct reporters before a value counts as "reported"
+    report_window_days: int = 180
+    reports_per_hour: int = 10  # per client IP
+    reports_per_day: int = 30
+    # Only set true behind a reverse proxy that sets X-Forwarded-For (else clients could spoof it).
+    trust_proxy_headers: bool = False
+
     # Agent limits
     max_tool_calls: int = 8
     tool_timeout: float = 8.0
