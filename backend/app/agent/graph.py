@@ -1,6 +1,7 @@
 """The analyse flow as a LangGraph graph:
 
     classify_intent -> plan_checks -> run_tools -> retrieve_patterns -> decide_verdict -> explain
+    classify_intent --(already lost money / shared details)--> recovery_handoff
 
 Tool selection is rule-based on the extracted entities rather than left to the LLM: it is cheaper,
 predictable, and scammer-written text can't talk the agent into calling (or skipping) a tool.
@@ -23,6 +24,8 @@ from app.core.identifiers import url_host
 from app.core.llm import LLMError
 from app.models.inputs import NormalisedInput
 from app.models.verdict import SCAM_TYPES, Intent, Label, RedFlag, Verdict
+from app.recovery.guidance import immediate_steps
+from app.recovery.models import CaseDetails
 from app.tools import domain_age, expand_url, lookalike, patterns, phone, pressure, upi
 from app.tools import url_reputation as url_reputation_tool
 from app.tools.base import ToolContext, ToolResult, registrable_domain
@@ -46,6 +49,18 @@ _DEFAULT_STEPS = {
         "अपने कार्ड पर लिखे आधिकारिक नंबर या आधिकारिक वेबसाइट से जांच करें।",
         "अगर पैसे कट गए हैं, तो तुरंत 1930 पर कॉल करें या cybercrime.gov.in पर जाएं।",
     ],
+}
+
+
+_RECOVERY_EXPLANATION = {
+    "en": "It sounds like you have already lost money or shared details. Act now: call 1930 "
+    "(National Cyber Crime Helpline) and your bank's official number. The sooner you report, the "
+    "better the chance of stopping the money. Kavach's recovery mode can then help you prepare "
+    "the complaint and the letter to your bank.",
+    "hi": "लगता है कि आपके पैसे जा चुके हैं या आपने कोई जानकारी दे दी है। तुरंत कदम उठाएं: 1930 "
+    "(राष्ट्रीय साइबर अपराध हेल्पलाइन) और अपने बैंक के आधिकारिक नंबर पर कॉल करें। जितनी जल्दी शिकायत "
+    "करेंगे, पैसे रुकने की संभावना उतनी ज़्यादा है। इसके बाद Kavach का रिकवरी मोड शिकायत और बैंक को "
+    "पत्र तैयार करने में मदद करेगा।",
 }
 
 
@@ -206,7 +221,12 @@ class Analyzer:
         g.add_node("decide_verdict", self.decide_verdict)
         g.add_node("explain", self.explain)
         g.add_edge(START, "classify_intent")
-        g.add_edge("classify_intent", "plan_checks")
+        g.add_node("recovery_handoff", self.recovery_handoff)
+        g.add_conditional_edges(
+            "classify_intent",
+            lambda s: "recovery_handoff" if s["intent"] == "recovery" else "plan_checks",
+        )
+        g.add_edge("recovery_handoff", END)
         g.add_edge("plan_checks", "run_tools")
         g.add_edge("run_tools", "retrieve_patterns")
         g.add_edge("retrieve_patterns", "decide_verdict")
@@ -215,6 +235,21 @@ class Analyzer:
         return g.compile()
 
     # --- nodes ---
+
+    async def recovery_handoff(self, state: AgentState) -> AgentState:
+        """The user describes having been defrauded: judging their own description as a "scam
+        message" is meaningless (it would usually come out "likely safe"). Give the urgent
+        steps instead, and point to recovery mode. Rule-based: no further model calls."""
+        lang = state["input"].language
+        verdict = Verdict(
+            label="unsure",
+            confidence=0.0,
+            scam_type=None,
+            red_flags=[],
+            what_to_do=immediate_steps(CaseDetails(), lang)[:3],
+            language=lang,
+        )
+        return {"verdict": verdict, "explanation": _RECOVERY_EXPLANATION[lang]}
 
     async def classify_intent(self, state: AgentState) -> AgentState:
         # Recovery mode is built in Phase 7; for now the intent is reported so the UI can offer it.

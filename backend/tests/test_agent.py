@@ -259,3 +259,16 @@ async def test_knowledge_base_failure_does_not_break_analysis(make_ctx):
     out = await Analyzer(make_ctx(llm=llm), retriever=Broken()).run(normalise_text("hello"))
     assert out.results[-1].ok is False
     assert out.verdict.label == "unsure"
+
+
+async def test_recovery_intent_skips_the_scam_verdict(make_ctx):
+    """'I already lost money' must never be answered with 'this looks safe'."""
+    llm = FakeLLM({"IntentDecision": {"intent": "recovery"}})
+    out = await Analyzer(make_ctx(llm=llm)).run(
+        normalise_text("I shared my OTP with a caller and Rs 15,000 got debited")
+    )
+    assert out.intent == "recovery"
+    assert out.verdict.label != "likely_safe"
+    assert "1930" in out.verdict.what_to_do[0] and "1930" in out.explanation
+    assert out.results == []
+    assert [c[0] for c in llm.calls] == ["IntentDecision"]  # no tools or verdict call
