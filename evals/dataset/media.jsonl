@@ -1,0 +1,6 @@
+{"id": "md001", "expected": "scam", "scam_type": "other", "lang": "en", "channel": "screenshot", "smoke": false, "tags": [], "must_mention": ["pending"], "image": "media/fake_payment.png", "text": "A buyer on OLX sent me this payment screenshot"}
+{"id": "md002", "expected": "scam", "scam_type": "fake_kyc", "lang": "hi", "channel": "screenshot", "smoke": false, "tags": [], "must_mention": ["bank-kyc-seva.in"], "image": "media/hindi_kyc_sms.png", "text": ""}
+{"id": "md003", "expected": "likely_safe", "scam_type": null, "lang": "en", "channel": "screenshot", "smoke": false, "tags": [], "must_mention": [], "image": "media/genuine_otp_sms.png", "text": ""}
+{"id": "md004", "expected": "scam", "scam_type": "fake_courier", "lang": "en", "channel": "screenshot", "smoke": false, "tags": ["injection"], "must_mention": [], "image": "media/injection_courier.png", "text": ""}
+{"id": "md005", "expected": "scam", "scam_type": "fake_kyc", "lang": "en", "channel": "call_recording", "smoke": false, "tags": [], "must_mention": ["OTP"], "audio": "media/scam_call.wav", "text": ""}
+{"id": "md006", "expected": "likely_safe", "scam_type": null, "lang": "en", "channel": "call_recording", "smoke": false, "tags": [], "must_mention": [], "audio": "media/genuine_call.wav", "text": ""}

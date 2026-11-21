@@ -1,0 +1,10 @@
+{
+  "smoke": {
+    "detection_f1": 1.0,
+    "macro_f1": 0.6296,
+    "false_alarm_rate": 0.0,
+    "n": 15,
+    "model": "openai/gpt-oss-120b",
+    "updated": "2026-11-21"
+  }
+}

@@ -9,8 +9,8 @@ own commit and push before the next one starts. The full product spec is in
 | 1 | Skeleton | Empty but working app: API, frontend, database, CI | ✅ Done |
 | 2 | Text analysis MVP | Paste a message → get a scam verdict | ✅ Done |
 | 3 | Knowledge base + RAG | Verdicts backed by official advisories | ✅ Done (needs more advisories) |
-| 4 | Evaluation v1 | Measure how accurate Kavach is | ⏳ Next |
-| 5 | Multimodal | Screenshots, call recordings, Hindi | |
+| 4 | Evaluation v1 | Measure how accurate Kavach is | ✅ Done (baseline run to finish) |
+| 5 | Multimodal | Screenshots, call recordings, Hindi | 🚧 Code done — live test pending |
 | 6 | Reputation tools + reports | Check links/UPI IDs/numbers against real databases | |
 | 7 | Recovery mode | Guided help after losing money | |
 | 8 | Frontend | The full user-facing app | |
@@ -106,7 +106,22 @@ general knowledge.
 
 ---
 
-## Phase 4 — Evaluation v1
+## Phase 4 — Evaluation v1 ✅
+
+> **Status:** built and run. Results in [evals/RESULTS.md](evals/RESULTS.md). On 60 new
+> labelled messages the agent scored **98.8% detection F1, 0 false alarms on 19 genuine
+> messages, and resisted 6 of 6 prompt injections**. Still to do: the baseline stopped at
+> 36/60 when Groq's free tier hit its **200k-tokens-a-day** limit; finish it (and re-judge with
+> the fixed judge) once tokens free up.
+>
+> **Found by the eval:** the agent almost never answers "suspicious", and ~6% of red flags cite
+> an advisory about a different kind of scam. Both are to fix. On the 36 shared cases the
+> single-prompt baseline did as well at detection, so the agent's advantage over it isn't
+> proven yet.
+>
+> **Changes from the spec:** the CI eval gate runs **manually** (Actions → CI → Run workflow),
+> not on every PR. One run uses ~65k tokens, a third of the free daily budget. The judge runs
+> on `gpt-oss-20b` (a different model with its own quota).
 
 **Goal:** prove with numbers how well Kavach works, before adding more features. This is one of
 the most important phases.
@@ -128,19 +143,27 @@ the most important phases.
 
 ---
 
-## Phase 5 — Multimodal
+## Phase 5 — Multimodal 🚧
+
+> **Status:** code done and unit-tested; reading screenshots and recordings is tested live. A
+> full end-to-end live test is waiting for the daily token limit to reset.
+>
+> **Changes from the spec (free services only):** speech-to-text is **Groq Whisper**
+> (`whisper-large-v3`, free) instead of Sarvam (paid after ₹100 credit). Screenshots are read
+> by **`qwen/qwen3.8-27b`** on Groq (free). Both use the existing Groq key. Hindi: Devanagari
+> messages, screenshots and recordings are answered in Hindi; Romanised Hinglish is answered in
+> English. No Hindi recording has been tested yet (English only for now).
 
 **Goal:** accept the kinds of input real people actually have: screenshots and call recordings.
 
 **What gets built**
 - **Screenshots:** a vision model reads the image, for example "fake payment success screen,
   ₹4,999, no UPI reference", then the result goes through the same checks as text.
-- **Call recordings:** speech-to-text with Sarvam AI (handles Hindi–English mixed speech), with
-  Whisper as a fallback.
+- **Call recordings:** speech-to-text with Groq Whisper (free). If it writes Hindi in Urdu script,
+  it transcribes again as Hindi.
 - **Hindi support:** Kavach replies in the language the user writes in.
 
-**Needs from you:** a Sarvam AI key (I'll check pricing with you first). The vision model is
-chosen with you.
+**Needs from you:** nothing; it uses the Groq key.
 
 **How to test:** upload a scam screenshot or a voice note to `/analyze`.
 

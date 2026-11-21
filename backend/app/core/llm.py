@@ -5,6 +5,7 @@ validated Pydantic object, so the rest of the app never handles free-form model 
 """
 
 import asyncio
+import base64
 import json
 import logging
 from typing import Protocol, TypeVar
@@ -24,8 +25,13 @@ class LLMError(Exception):
     """The LLM call failed or kept returning output that doesn't match the schema."""
 
 
+Image = tuple[bytes, str]  # (data, MIME type)
+
+
 class LLMClient(Protocol):
-    async def complete_json(self, system: str, user: str, schema: type[T]) -> T: ...
+    async def complete_json(
+        self, system: str, user: str, schema: type[T], images: list[Image] | None = None
+    ) -> T: ...
 
 
 class OpenAICompatibleLLM:
@@ -49,7 +55,10 @@ class OpenAICompatibleLLM:
         self._reasoning_effort = reasoning_effort
         self._attempts = attempts
 
-    async def complete_json(self, system: str, user: str, schema: type[T]) -> T:
+    async def complete_json(
+        self, system: str, user: str, schema: type[T], images: list[Image] | None = None
+    ) -> T:
+        """`images` need a vision model; they are sent after the user text."""
         schema_json = json.dumps(schema.model_json_schema(), ensure_ascii=False)
         messages = [
             {
@@ -57,7 +66,7 @@ class OpenAICompatibleLLM:
                 "content": f"{system}\n\nRespond with a single JSON object matching this JSON "
                 f"Schema, and nothing else:\n{schema_json}",
             },
-            {"role": "user", "content": user},
+            {"role": "user", "content": _user_content(user, images)},
         ]
         content = await self._chat(messages)
         try:
@@ -125,6 +134,18 @@ class OpenAICompatibleLLM:
             if attempt < self._attempts - 1:
                 await asyncio.sleep(delay)
         raise LLMError(f"LLM API unavailable: {last_error!r}")
+
+
+def _user_content(text: str, images: list[Image] | None) -> str | list[dict]:
+    if not images:
+        return text
+    return [{"type": "text", "text": text}] + [
+        {
+            "type": "image_url",
+            "image_url": {"url": f"data:{mime};base64,{base64.b64encode(data).decode()}"},
+        }
+        for data, mime in images
+    ]
 
 
 def _retry_after(resp: httpx.Response) -> float:

@@ -13,9 +13,11 @@ class FakeLLM:
     def __init__(self, responses: dict[str, Any] | None = None) -> None:
         self.responses = responses or {}
         self.calls: list[tuple[str, str, str]] = []
+        self.images: list = []
 
-    async def complete_json(self, system: str, user: str, schema):
+    async def complete_json(self, system: str, user: str, schema, images=None):
         self.calls.append((schema.__name__, system, user))
+        self.images.append(images)
         value = self.responses[schema.__name__]
         if callable(value):
             value = value(system, user)

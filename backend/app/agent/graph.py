@@ -170,8 +170,11 @@ class Analyzer:
         self.rag_min_similarity_advisory = rag_min_similarity_advisory
         self.graph = self._build()
 
-    async def run(self, inp: NormalisedInput) -> AnalysisResult:
-        state = await self.graph.ainvoke({"input": inp})
+    async def run(
+        self, inp: NormalisedInput, prior_results: list[ToolResult] | None = None
+    ) -> AnalysisResult:
+        """`prior_results`: checks already done before the agent, e.g. reading a screenshot."""
+        state = await self.graph.ainvoke({"input": inp, "results": list(prior_results or [])})
         return AnalysisResult(
             intent=state["intent"],
             verdict=state["verdict"],
@@ -211,6 +214,7 @@ class Analyzer:
     async def run_tools(self, state: AgentState) -> AgentState:
         queue = list(state["plan"])
         seen: set[Call] = set()
+        prior = state.get("results", [])
         results: list[ToolResult] = []
         while queue and len(results) < self.max_tool_calls:
             batch: list[Call] = []
@@ -225,7 +229,7 @@ class Analyzer:
                 queue.extend(follow_ups(r))
         if queue:
             logger.info("tool budget reached", extra={"skipped": len(queue)})
-        return {"results": results}
+        return {"results": [*prior, *results]}
 
     async def retrieve_patterns(self, state: AgentState) -> AgentState:
         if self.retriever is None:

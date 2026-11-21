@@ -38,6 +38,14 @@ class Settings(BaseSettings):
     # For reasoning models that support it ("low" | "medium" | "high"); empty to omit.
     llm_reasoning_effort: str = "low"
 
+    # Screenshots: any OpenAI-compatible vision model (free on Groq's free tier).
+    vision_model: str = "qwen/qwen3.8-27b"
+    # Call recordings: OpenAI-compatible /audio/transcriptions (Groq Whisper, free tier).
+    stt_model: str = "whisper-large-v3"
+    stt_timeout: float = 60.0
+    max_image_bytes: int = 10 * 1024 * 1024
+    max_audio_bytes: int = 15 * 1024 * 1024  # roughly 15 minutes of a typical voice note
+
     # Agent limits
     max_tool_calls: int = 8
     tool_timeout: float = 8.0

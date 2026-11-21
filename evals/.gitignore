@@ -1,0 +1,3 @@
+# Eval runs: per-case answers (regenerated) and cached model responses
+results/
+.cache/

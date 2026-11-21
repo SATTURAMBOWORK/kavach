@@ -14,6 +14,7 @@ from app.core.config import get_settings
 from app.core.db import Database
 from app.core.llm import OpenAICompatibleLLM
 from app.core.logging import configure_logging
+from app.core.stt import WhisperTranscriber
 from app.rag.embeddings import JinaEmbedder
 from app.rag.retrieve import HybridRetriever
 from app.tools.base import ToolContext
@@ -30,6 +31,8 @@ async def lifespan(app: FastAPI):
     http = httpx.AsyncClient(timeout=settings.tool_timeout)
 
     app.state.analyzer = None
+    app.state.vision_llm = None
+    app.state.transcriber = None
     if settings.groq_api_key:
         llm = OpenAICompatibleLLM(
             http,
@@ -39,6 +42,21 @@ async def lifespan(app: FastAPI):
             timeout=settings.llm_timeout,
             max_tokens=settings.llm_max_tokens,
             reasoning_effort=settings.llm_reasoning_effort or None,
+        )
+        app.state.vision_llm = OpenAICompatibleLLM(
+            http,
+            base_url=settings.llm_base_url,
+            api_key=settings.groq_api_key.get_secret_value(),
+            model=settings.vision_model,
+            timeout=settings.llm_timeout,
+            max_tokens=settings.llm_max_tokens,
+        )
+        app.state.transcriber = WhisperTranscriber(
+            http,
+            base_url=settings.llm_base_url,
+            api_key=settings.groq_api_key.get_secret_value(),
+            model=settings.stt_model,
+            timeout=settings.stt_timeout,
         )
         ctx = ToolContext(
             http=http, cache=Cache(app.state.redis), llm=llm, cache_ttl=settings.cache_ttl

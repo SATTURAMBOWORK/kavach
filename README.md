@@ -7,7 +7,8 @@ you through recovery.
 
 > Kavach helps you judge risk; it isn't the police or your bank. In an emergency call **1930**.
 
-**Status:** Phase 2 (text analysis MVP) — `POST /analyze` checks pasted text and returns a verdict.
+**Status:** Phase 5 (multimodal) — `POST /analyze` checks pasted text, screenshots and call
+recordings, backed by official advisories, with an evaluation suite that measures accuracy.
 See [PHASES.md](PHASES.md) for progress and [SCAM_SHIELD_SPEC.md](SCAM_SHIELD_SPEC.md) for the
 full plan.
 
@@ -23,6 +24,13 @@ Or from a terminal:
 
 ```bash
 curl -X POST http://localhost:8000/analyze -F "text=Your SBI account will be blocked today. Update KYC at http://sbi-kyc-update.in"
+```
+
+Screenshots and recordings (WhatsApp voice notes work too):
+
+```bash
+curl -X POST http://localhost:8000/analyze -F "image=@payment.png" -F "text=A buyer sent me this"
+curl -X POST http://localhost:8000/analyze -F "audio=@call.ogg"
 ```
 
 The response has the `verdict` (label, confidence, scam type, red flags with evidence, what to
@@ -75,8 +83,36 @@ Search is **hybrid**: pgvector similarity (meaning, works across Hindi/English) 
 full-text search (exact words), merged with Reciprocal Rank Fusion. A red flag may cite an advisory
 only if the search actually returned it — anything else is dropped in code.
 
-Known limits (Phase 2): text only; Groq's free tier allows roughly 2–3 analyses per minute
-(the API waits and retries when rate-limited); no knowledge base or URL reputation lookups yet.
+## Screenshots and recordings (Phase 5)
+
+Both use the same Groq key and are free on Groq's free tier.
+
+| Input | How | Limits |
+|---|---|---|
+| Screenshot (PNG/JPEG/WebP) | Checked to be a real image, re-encoded (strips metadata such as GPS location) and scaled to ≤ 2048 px, then read by a vision model (`qwen/qwen3.8-27b`) | 10 MB |
+| Recording (MP3, M4A, WAV, OGG/Opus, WebM, FLAC) | File type checked from its first bytes, then transcribed by Whisper (`whisper-large-v3`) | 15 MB, first 5,000 characters analysed |
+
+The text read from the image, or the transcript, then goes through exactly the same steps as
+pasted text (redaction, extraction, tools, knowledge base). What the vision model noticed (e.g.
+a payment "success" screen whose transaction ID is "pending") becomes a `read_screenshot` check
+that the verdict can cite as evidence. With a file, `text` is an optional note analysed with it.
+
+Replies come in the language of the message: Hindi (Devanagari) messages, screenshots and
+recordings get Hindi answers. Pass `lang=hi` or `lang=en` to choose. If Whisper writes Hindi speech
+in Urdu script (a known quirk), Kavach transcribes it again as Hindi.
+
+Privacy: the vision and speech models see the original file (unavoidable). Everything derived
+from it is redacted before it is logged or sent anywhere else, and files are never stored.
+
+## Evaluation (Phase 4)
+
+`python evals/run.py` measures accuracy against 60 labelled messages and compares the agent with
+a single-prompt baseline. Latest results are in [evals/RESULTS.md](evals/RESULTS.md); details
+are in [evals/README.md](evals/README.md).
+
+Known limits: Groq's free tier allows roughly 1–2 analyses per minute
+(the API waits and retries when rate-limited); no URL reputation lookups yet (Phase 6);
+Romanised Hindi ("Hinglish") is answered in English.
 
 ## Run with Docker
 
