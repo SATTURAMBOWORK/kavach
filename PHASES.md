@@ -13,7 +13,7 @@ own commit and push before the next one starts. The full product spec is in
 | 5 | Multimodal | Screenshots, call recordings, Hindi | 🚧 Code done — live test pending |
 | 6 | Reputation tools + reports | Check links/UPI IDs/numbers against real databases | 🚧 Code done — live test pending |
 | 7 | Recovery mode | Guided help after losing money | ✅ Done |
-| 8 | Frontend | The full user-facing app | |
+| 8 | Frontend | The full user-facing app | ✅ Done |
 | 9 | Hardening | Security, privacy, tracing, load testing | |
 | 10 | Polish | README, demo, deployment | |
 
@@ -240,7 +240,29 @@ in `.env` (see `.env.example`). Any provider without a key is skipped.
 
 ---
 
-## Phase 8 — Frontend
+## Phase 8 — Frontend ✅
+
+> **Status:** done. Every screen was checked in a phone-sized browser (Edge, 360 and 390 px
+> wide), in English and Hindi, with normal and big text, including a full run from checking a
+> scam to downloading the PDF. Backend: 233 tests; frontend: 5 tests.
+>
+> **Design:** white paper and fountain-pen ink blue; the verdict is *stamped* onto the result
+> (धोखा / SCAM) like an office rubber stamp, the one bold element. Font: Mukta (Hindi and
+> English in one family). Large tap targets, one column, AA contrast or better.
+>
+> **Streaming:** new `POST /analyze/stream` (Server-Sent Events): step-by-step progress, the
+> verdict as soon as it's decided, then the explanation word by word. `/analyze` is unchanged,
+> so eval results stay comparable.
+>
+> **Found while testing, fixed:**
+> - When Groq's daily token limit was hit, the API retried for a minute and then timed out. It
+>   now fails at once with "busy, try again in a few minutes" (in the user's language), and
+>   recovery falls back to rules immediately.
+> - Server error messages were English in the Hindi app; the app now shows its own translations.
+>
+> **Not done:** no dark mode (one high-contrast light theme); the Docker frontend still runs
+> the Vite dev server (a production build and hosting are Phase 10); not yet tried on a real
+> low-end Android phone.
 
 **Goal:** the real app that ordinary people (especially parents and elderly users) will use.
 

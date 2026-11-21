@@ -7,7 +7,8 @@ you through recovery.
 
 > Kavach helps you judge risk; it isn't the police or your bank. In an emergency call **1930**.
 
-**Status:** Phase 7 — `POST /analyze` checks pasted text, screenshots and call recordings,
+**Status:** Phase 8 — a mobile-first app (English and Hindi) on top of the API below.
+`POST /analyze` checks pasted text, screenshots and call recordings,
 looks up links, phone numbers and UPI IDs, and cites official advisories. `POST /reports` lets
 users report scammers. Recovery mode guides someone who has already lost money, and drafts their
 cybercrime complaint and bank letter. An evaluation suite measures accuracy.
@@ -128,6 +129,27 @@ Reports are unverified, so they're handled carefully:
 - 10 reports per hour and 30 per day per IP. If Redis is down, reporting pauses rather than
   running unlimited. Official websites can't be reported.
 
+## The app (Phase 8)
+
+Open http://localhost:5173 (`docker compose up`, or see "Run without Docker").
+
+- **Home:** one big box for a message, link, number or UPI ID, plus buttons to add a screenshot
+  or a call recording.
+- **Result:** progress while Kavach checks ("Checking links, numbers and UPI IDs…"), then the
+  verdict stamped in its colour, how sure Kavach is, the scam type, the explanation appearing
+  word by word, what to do, each red flag with its evidence ("why"), and what was checked.
+- **"I already paid or shared details"** opens recovery: urgent steps with a Call 1930 button,
+  chat-style questions (skip any, or stop early), then the timeline, copy-ready form answers
+  and editable drafts with a count of gaps left to fill, approve, and the PDF.
+- English/Hindi switch, bigger-text switch, and a Call 1930 bar on every screen. The back
+  button works. An unfinished recovery case can be continued from the home screen.
+
+The app uses `POST /analyze/stream` (Server-Sent Events) so progress and the explanation
+arrive as they happen. `POST /analyze` still returns everything at once, for scripts and evals.
+
+When Groq's free tier is used up, Kavach says so at once ("busy, try again in a few minutes")
+instead of retrying for a minute; recovery keeps working without the AI.
+
 ## Recovery mode (Phase 7)
 
 For someone who has **already** lost money or shared details (`/analyze` returns
@@ -213,7 +235,7 @@ npm run dev
 
 ```bash
 cd backend && ruff check . && ruff format --check . && pytest
-cd frontend && npm run lint && npm run build
+cd frontend && npm run lint && npm test && npm run build
 ```
 
 CI (`.github/workflows/ci.yml`) runs the same on every push and pull request.

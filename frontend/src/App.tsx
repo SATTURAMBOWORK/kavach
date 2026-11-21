@@ -1,62 +1,188 @@
-import { useEffect, useState } from "react";
-import { getReady, type ReadyResponse } from "./api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { analyzeStream, type AnalyzeInput } from "./api";
+import { Home } from "./Home";
+import { Recovery, type RecoverySeed } from "./Recovery";
+import { Result, type Analysis } from "./Result";
+import { SettingsProvider, store, useSettings } from "./settings";
+import { Icon } from "./ui";
 
-type Status = { kind: "loading" } | { kind: "ok"; data: ReadyResponse } | { kind: "down" };
+type ViewName = "home" | "result" | "recovery";
 
-function BackendStatus() {
-  const [status, setStatus] = useState<Status>({ kind: "loading" });
-
+/** Screens are history entries, so the phone's back button goes back a screen. */
+function useNavigation() {
+  const [view, setView] = useState<ViewName>("home");
   useEffect(() => {
-    getReady()
-      .then((data) => setStatus({ kind: "ok", data }))
-      .catch(() => setStatus({ kind: "down" }));
+    history.replaceState({ view: "home" }, "");
+    const onPop = (e: PopStateEvent) => setView((e.state?.view as ViewName) ?? "home");
+    addEventListener("popstate", onPop);
+    return () => removeEventListener("popstate", onPop);
   }, []);
+  const go = useCallback((next: ViewName) => {
+    if (next === "home") history.replaceState({ view: "home" }, "");
+    else history.pushState({ view: next }, "");
+    setView(next);
+    scrollTo(0, 0);
+  }, []);
+  return { view, go };
+}
 
-  if (status.kind === "loading") {
-    return <p className="text-slate-400">Checking connection…</p>;
-  }
-  if (status.kind === "down") {
-    return <p className="font-semibold text-red-400">● Cannot reach the Kavach server</p>;
-  }
+function Shell() {
+  const { t, lang, setLang, bigText, setBigText } = useSettings();
+  const { view, go } = useNavigation();
+  const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const [lastInput, setLastInput] = useState<AnalyzeInput | null>(null);
+  const [homeText, setHomeText] = useState(""); // kept when going back, cleared on "check another"
+  const [seed, setSeed] = useState<RecoverySeed | null>(null);
+  const [savedCase, setSavedCase] = useState(() => store.get("recoveryCase"));
+  const running = useRef<AbortController | null>(null);
 
-  const ready = status.data.status === "ready";
+  const check = (input: AnalyzeInput) => {
+    running.current?.abort();
+    const controller = new AbortController();
+    running.current = controller;
+    setLastInput(input);
+    setHomeText(input.text);
+    const update = (fn: (a: Analysis) => Analysis) =>
+      !controller.signal.aborted && setAnalysis((a) => (a ? fn(a) : a));
+    setAnalysis({
+      status: "working",
+      hasFile: Boolean(input.image || input.audio),
+      steps: [],
+      checks: [],
+      response: null,
+      explanation: "",
+      error: null,
+    });
+    go("result");
+    analyzeStream(
+      input,
+      {
+        onStep: (step) => update((a) => ({ ...a, steps: [...a.steps, step] })),
+        onChecks: (checks) => update((a) => ({ ...a, checks })),
+        onVerdict: (response) => update((a) => ({ ...a, response })),
+        onExplanation: (piece) => update((a) => ({ ...a, explanation: a.explanation + piece })),
+        onDone: (response) =>
+          update((a) => ({ ...a, status: "done", response, explanation: response.explanation })),
+      },
+      controller.signal,
+    ).catch((e: unknown) => update((a) => ({ ...a, status: "error", error: e })));
+  };
+
+  const startRecovery = (next: RecoverySeed) => {
+    setSeed(next);
+    go("recovery");
+  };
+
+  const fromResult = () => {
+    const r = analysis?.response;
+    const said = lastInput?.text ?? "";
+    // "I already lost money" typed into the main box is a description; anything else is the
+    // scam message they received.
+    startRecovery({
+      caseId: r?.case_id ?? null,
+      description: r?.intent === "recovery" ? said : "",
+      message: r?.intent === "recovery" ? "" : said,
+      resume: false,
+    });
+  };
+
+  const saveCase = (id: string | null) => {
+    store.set("recoveryCase", id);
+    setSavedCase(id);
+  };
+
   return (
-    <div>
-      <p className={`font-semibold ${ready ? "text-emerald-400" : "text-amber-400"}`}>
-        ● {ready ? "Server ready" : "Server starting up"}
-      </p>
-      <ul className="mt-2 space-y-1 text-sm text-slate-300">
-        {Object.entries(status.data.checks).map(([name, state]) => (
-          <li key={name}>
-            {name}: {state}
-          </li>
-        ))}
-      </ul>
+    <div className="min-h-dvh pb-24">
+      <header className="border-b-2 border-mist">
+        <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-3">
+          <button
+            type="button"
+            onClick={() => go("home")}
+            className="mr-auto flex items-center gap-2 text-ink"
+            aria-label="Kavach"
+          >
+            <Icon name="shield" className="size-8 fill-ink" />
+            <span className="text-2xl leading-none font-extrabold" lang="hi">
+              कवच
+            </span>
+            <span className="tagline text-sm leading-tight text-muted">
+              Kavach
+              <br />
+              {t("appTagline")}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setBigText(!bigText)}
+            className="min-h-11 min-w-11 shrink-0 rounded-md border-2 border-line px-2 font-extrabold text-ink"
+            aria-label={bigText ? t("normalText") : t("bigText")}
+            aria-pressed={bigText}
+          >
+            {bigText ? "A−" : "A+"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setLang(lang === "en" ? "hi" : "en")}
+            className="min-h-11 shrink-0 rounded-md border-2 border-ink px-3 font-bold text-ink"
+            aria-label={t("langSwitchLabel")}
+            lang={lang === "en" ? "hi" : "en"}
+          >
+            {t("langSwitch")}
+          </button>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-xl px-4 py-6">
+        {(view === "home" || (view === "result" && !analysis) || (view === "recovery" && !seed)) && (
+          <Home
+            initialText={homeText}
+            onCheck={check}
+            onHelp={(text) =>
+              startRecovery({ caseId: null, description: text, message: "", resume: false })
+            }
+            resumeCaseId={savedCase}
+            onResume={() =>
+              savedCase &&
+              startRecovery({ caseId: savedCase, description: "", message: "", resume: true })
+            }
+          />
+        )}
+        {view === "result" && analysis && (
+          <Result
+            analysis={analysis}
+            onRetry={() => lastInput && check(lastInput)}
+            onHelp={fromResult}
+            onHome={() => {
+              setHomeText("");
+              go("home");
+            }}
+          />
+        )}
+        {view === "recovery" && seed && (
+          <Recovery
+            key={seed.caseId ?? "new"}
+            seed={seed}
+            onCaseChange={saveCase}
+            onHome={() => go("home")}
+          />
+        )}
+      </main>
+
+      <a
+        href="tel:1930"
+        className="fixed inset-x-0 bottom-0 flex min-h-14 items-center justify-center gap-2 bg-ink px-4 font-bold text-white"
+      >
+        <Icon name="phone" />
+        {t("emergencyBar")}
+      </a>
     </div>
   );
 }
 
 export default function App() {
   return (
-    <div className="min-h-dvh bg-slate-950 text-slate-50">
-      <main className="mx-auto flex max-w-xl flex-col gap-6 px-4 py-8">
-        <header>
-          <h1 className="text-3xl font-bold">Kavach</h1>
-          <p className="mt-1 text-slate-300">Check if a message, link, number or UPI ID is a scam.</p>
-        </header>
-
-        <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-          <BackendStatus />
-        </section>
-
-        <footer className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-amber-100">
-          Kavach helps you judge risk; it isn't the police or your bank. In an emergency call{" "}
-          <a href="tel:1930" className="font-bold underline">
-            1930
-          </a>
-          .
-        </footer>
-      </main>
-    </div>
+    <SettingsProvider>
+      <Shell />
+    </SettingsProvider>
   );
 }

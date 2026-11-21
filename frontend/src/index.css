@@ -1,6 +1,105 @@
 @import "tailwindcss";
 
-/* Large base text for readability on small, cheap phones. */
+/* Kavach: white paper, fountain-pen ink blue, and verdict colours that read like rubber stamps.
+   Every text colour passes WCAG AA on white (most pass AAA). */
+@theme {
+  --font-sans: "Mukta", "Noto Sans Devanagari", "Noto Sans", system-ui, sans-serif;
+  --color-paper: #ffffff;
+  --color-ink: #1c2a6b; /* royal ink blue: brand, buttons, links */
+  --color-ink-dark: #121c4d;
+  --color-text: #161b33;
+  --color-muted: #4a5170;
+  --color-mist: #eef1f8; /* quiet surfaces */
+  --color-line: #c4cbe0;
+  --color-scam: #b3141c;
+  --color-warn: #9a4700;
+  --color-safe: #17703a;
+  --color-unsure: #4a5266;
+}
+
+/* Large base text for readability on small, cheap phones; bigger still on request. */
 html {
   font-size: 18px;
+  -webkit-text-size-adjust: 100%;
+}
+html.big-text {
+  font-size: 22px;
+}
+/* Room for the bigger text in the header on narrow phones. */
+html.big-text .tagline {
+  display: none;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  line-height: 1.55;
+}
+
+/* Devanagari needs a little more room between lines. */
+:lang(hi) body {
+  line-height: 1.7;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+summary {
+  cursor: pointer;
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The verdict stamp: pressed onto the page once, when the verdict arrives. */
+.stamp {
+  display: inline-block;
+  transform: rotate(-4deg);
+  border: 0.22em double currentColor;
+  border-radius: 0.3em;
+  padding: 0.05em 0.45em 0.12em;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  animation: stamp-press 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+:lang(hi) .stamp {
+  letter-spacing: 0;
+}
+
+@keyframes stamp-press {
+  0% {
+    opacity: 0;
+    transform: rotate(-9deg) scale(1.6);
+  }
+  70% {
+    opacity: 1;
+    transform: rotate(-3deg) scale(0.96);
+  }
+  100% {
+    transform: rotate(-4deg) scale(1);
+  }
+}
+
+.typing::after {
+  content: "▍";
+  margin-left: 0.1em;
+  animation: blink 1s steps(2) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stamp,
+  .typing::after {
+    animation: none;
+  }
 }

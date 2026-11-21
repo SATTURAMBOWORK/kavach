@@ -51,10 +51,14 @@ async def test_honours_retry_after_on_rate_limit(sleeps):
     assert sleeps == [7.0]
 
 
-async def test_retry_after_is_capped(sleeps):
+async def test_long_retry_after_fails_at_once(sleeps):
+    """A wait longer than MAX_RETRY_WAIT (e.g. the daily limit) isn't worth retrying."""
     responses = iter([httpx.Response(429, headers={"retry-after": "600"}), reply('{"value": 1}')])
-    await make_llm(lambda req: next(responses)).complete_json("s", "u", Answer)
-    assert sleeps == [llm_module.MAX_RETRY_WAIT]
+    with pytest.raises(LLMError) as err:
+        await make_llm(lambda req: next(responses)).complete_json("s", "u", Answer)
+    assert err.value.rate_limited
+    assert sleeps == []
+    assert llm_module.MAX_RETRY_WAIT < 600
 
 
 async def test_repairs_invalid_json_once(sleeps):

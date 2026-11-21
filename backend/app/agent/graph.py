@@ -12,10 +12,13 @@ gets its own domain checks) — under a hard cap on total tool calls.
 import asyncio
 import json
 import logging
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from typing import TypedDict
+from typing import Any, Literal, TypedDict
 from urllib.parse import urlsplit
 
+from langchain_core.runnables import RunnableConfig
+from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
@@ -95,6 +98,20 @@ class AnalysisResult:
     verdict: Verdict
     explanation: str
     results: list[ToolResult]
+
+
+@dataclass
+class AnalysisEvent:
+    """One progress event from `Analyzer.stream`."""
+
+    kind: Literal["step", "verdict", "explanation_delta", "done"]
+    step: str | None = None
+    text: str | None = None
+    result: AnalysisResult | None = None
+
+
+# Added to EXPLAIN_SYSTEM when the explanation is streamed as plain text instead of JSON.
+_PLAIN_TEXT = "\n\nWrite only the explanation itself: plain sentences, no JSON, no headings."
 
 
 def plan_checks_for(inp: NormalisedInput, url_reputation: bool = False) -> list[Call]:
@@ -212,6 +229,37 @@ class Analyzer:
             results=state["results"],
         )
 
+    async def stream(
+        self, inp: NormalisedInput, prior_results: list[ToolResult] | None = None
+    ) -> AsyncIterator[AnalysisEvent]:
+        """Like `run`, but reports progress: each finished step, the verdict as soon as it is
+        decided, then the explanation piece by piece, then the complete result."""
+        state: dict[str, Any] = {"input": inp, "results": list(prior_results or [])}
+        async for mode, chunk in self.graph.astream(
+            dict(state),
+            config={"configurable": {"stream_explanation": True}},
+            stream_mode=["updates", "custom"],
+        ):
+            if mode == "custom":
+                if "explanation_delta" in chunk:
+                    yield AnalysisEvent("explanation_delta", text=chunk["explanation_delta"])
+                continue
+            for node, update in chunk.items():
+                state.update(update or {})
+                yield AnalysisEvent("step", step=node)
+                if node in ("decide_verdict", "recovery_handoff"):
+                    yield AnalysisEvent("verdict", result=self._result(state, explanation=""))
+        yield AnalysisEvent("done", result=self._result(state))
+
+    @staticmethod
+    def _result(state: dict[str, Any], explanation: str | None = None) -> AnalysisResult:
+        return AnalysisResult(
+            intent=state["intent"],
+            verdict=state["verdict"],
+            explanation=state.get("explanation", "") if explanation is None else explanation,
+            results=state.get("results", []),
+        )
+
     def _build(self):
         g = StateGraph(AgentState)
         g.add_node("classify_intent", self.classify_intent)
@@ -323,18 +371,31 @@ class Analyzer:
         draft = await self.ctx.llm.complete_json(VERDICT_SYSTEM, user, VerdictDraft)
         return {"verdict": finalise_verdict(draft, results, inp.language, self.min_confidence)}
 
-    async def explain(self, state: AgentState) -> AgentState:
+    async def explain(self, state: AgentState, config: RunnableConfig) -> AgentState:
         verdict = state["verdict"]
         user = (
             f"Language: {_LANGUAGE_NAMES[verdict.language]}\n\n"
             f"Verdict:\n{verdict.model_dump_json()}"
         )
-        try:
-            out = await self.ctx.llm.complete_json(EXPLAIN_SYSTEM, user, Explanation)
-            text = out.explanation.strip()
-        except LLMError:
-            logger.warning("explain failed, using fallback text")
-            text = ""
+        text = ""
+        streaming = (config.get("configurable") or {}).get("stream_explanation")
+        if streaming and hasattr(self.ctx.llm, "stream_text"):
+            # Sent to the client word by word (see `stream`). Same prompt, as plain text.
+            writer = get_stream_writer()
+            parts: list[str] = []
+            try:
+                async for piece in self.ctx.llm.stream_text(EXPLAIN_SYSTEM + _PLAIN_TEXT, user):
+                    parts.append(piece)
+                    writer({"explanation_delta": piece})
+            except LLMError:
+                logger.warning("explain stream failed", extra={"received": bool(parts)})
+            text = "".join(parts).strip()
+        if not text:
+            try:
+                out = await self.ctx.llm.complete_json(EXPLAIN_SYSTEM, user, Explanation)
+                text = out.explanation.strip()
+            except LLMError:
+                logger.warning("explain failed, using fallback text")
         return {"explanation": text or "; ".join(f.flag for f in verdict.red_flags)}
 
     # --- helpers ---

@@ -8,6 +8,7 @@ import asyncio
 import base64
 import json
 import logging
+from collections.abc import AsyncIterator
 from typing import Protocol, TypeVar
 
 import httpx
@@ -22,7 +23,16 @@ MAX_RETRY_WAIT = 20.0  # seconds
 
 
 class LLMError(Exception):
-    """The LLM call failed or kept returning output that doesn't match the schema."""
+    """The LLM call failed or kept returning output that doesn't match the schema.
+    `status` is the provider's last HTTP status, if any (429 = rate limited)."""
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
+
+    @property
+    def rate_limited(self) -> bool:
+        return self.status == 429
 
 
 Image = tuple[bytes, str]  # (data, MIME type)
@@ -90,6 +100,66 @@ class OpenAICompatibleLLM:
             except ValidationError as exc2:
                 raise LLMError(f"invalid {schema.__name__} from model") from exc2
 
+    async def stream_text(self, system: str, user: str) -> AsyncIterator[str]:
+        """Plain-text answer, yielded piece by piece as the model writes it. Rate limits and
+        server errors are retried only before the first piece; after that a failure raises
+        LLMError (the caller keeps what it already has)."""
+        body = {
+            "model": self._model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "temperature": 0,
+            "max_tokens": self._max_tokens,
+            "stream": True,
+        }
+        if self._reasoning_effort:
+            body["reasoning_effort"] = self._reasoning_effort
+        last_error: Exception | None = None
+        yielded = False
+        for attempt in range(self._attempts):
+            delay = 0.5 * 2**attempt
+            try:
+                async with self._http.stream(
+                    "POST", self._url, json=body, headers=self._headers, timeout=self._timeout
+                ) as resp:
+                    if resp.status_code in _RETRY_STATUS:
+                        await resp.aread()
+                        last_error = LLMError(
+                            f"LLM API returned {resp.status_code}", status=resp.status_code
+                        )
+                        delay = max(delay, _retry_after(resp))
+                        logger.warning(
+                            "llm stream retry", extra={"status": resp.status_code, "wait_s": delay}
+                        )
+                    elif resp.status_code >= 400:
+                        detail = (await resp.aread())[:300].decode(errors="replace")
+                        raise LLMError(f"LLM API returned {resp.status_code}: {detail}")
+                    else:
+                        async for line in resp.aiter_lines():
+                            if not line.startswith("data:"):
+                                continue
+                            data = line[5:].strip()
+                            if data == "[DONE]":
+                                return
+                            choices = json.loads(data).get("choices") or []
+                            # Reasoning models stream their thinking separately; only the
+                            # answer (`content`) is passed on.
+                            piece = (
+                                (choices[0].get("delta") or {}).get("content") if choices else None
+                            )
+                            if piece:
+                                yielded = True
+                                yield piece
+                        return
+            except (httpx.TimeoutException, httpx.TransportError, json.JSONDecodeError) as exc:
+                if yielded:
+                    raise LLMError(f"LLM stream broke off: {exc!r}") from exc
+                last_error = exc
+            if attempt < self._attempts - 1:
+                await asyncio.sleep(delay)
+        raise LLMError(
+            f"LLM API unavailable: {last_error!r}", status=getattr(last_error, "status", None)
+        )
+
     async def _chat(self, messages: list[dict]) -> str:
         body = {
             "model": self._model,
@@ -108,7 +178,9 @@ class OpenAICompatibleLLM:
                     self._url, json=body, headers=self._headers, timeout=self._timeout
                 )
                 if resp.status_code in _RETRY_STATUS:
-                    last_error = LLMError(f"LLM API returned {resp.status_code}")
+                    last_error = LLMError(
+                        f"LLM API returned {resp.status_code}", status=resp.status_code
+                    )
                     # Rate limited: wait as long as the provider asks, within reason.
                     delay = max(delay, _retry_after(resp))
                     logger.warning("llm retry", extra={"status": resp.status_code, "wait_s": delay})
@@ -133,7 +205,9 @@ class OpenAICompatibleLLM:
                 raise LLMError(f"LLM API returned {exc.response.status_code}: {detail}") from exc
             if attempt < self._attempts - 1:
                 await asyncio.sleep(delay)
-        raise LLMError(f"LLM API unavailable: {last_error!r}")
+        raise LLMError(
+            f"LLM API unavailable: {last_error!r}", status=getattr(last_error, "status", None)
+        )
 
 
 def _user_content(text: str, images: list[Image] | None) -> str | list[dict]:
@@ -149,7 +223,13 @@ def _user_content(text: str, images: list[Image] | None) -> str | list[dict]:
 
 
 def _retry_after(resp: httpx.Response) -> float:
+    """Seconds the provider asks us to wait. If that's longer than MAX_RETRY_WAIT (e.g. the
+    daily token limit, "try again in 7 minutes"), retrying is pointless: fail now, so the user
+    hears "busy" at once instead of after a minute of retries."""
     try:
-        return min(float(resp.headers.get("retry-after", 0)), MAX_RETRY_WAIT)
+        wait = float(resp.headers.get("retry-after", 0))
     except ValueError:
         return 0.0
+    if wait > MAX_RETRY_WAIT:
+        raise LLMError(f"rate limited for {wait:.0f}s", status=resp.status_code)
+    return wait
