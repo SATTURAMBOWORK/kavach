@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import time
 from contextlib import asynccontextmanager
@@ -8,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 
 from app.agent.graph import Analyzer
-from app.api import analyze, health, reports
+from app.api import analyze, health, recovery, reports
 from app.core.cache import Cache
 from app.core.config import get_settings
 from app.core.db import Database
@@ -18,6 +19,8 @@ from app.core.ratelimit import RateLimiter
 from app.core.stt import WhisperTranscriber
 from app.rag.embeddings import JinaEmbedder
 from app.rag.retrieve import HybridRetriever
+from app.recovery.service import RecoveryService
+from app.recovery.store import RecoveryStore
 from app.reports.store import ReportStore
 from app.tools.base import ToolContext
 from app.tools.url_reputation import SafeBrowsing, URLhaus, VirusTotal
@@ -38,6 +41,7 @@ async def lifespan(app: FastAPI):
     app.state.analyzer = None
     app.state.vision_llm = None
     app.state.transcriber = None
+    llm = None
     if settings.groq_api_key:
         llm = OpenAICompatibleLLM(
             http,
@@ -102,11 +106,30 @@ async def lifespan(app: FastAPI):
     else:
         logger.warning("GROQ_API_KEY not set: /analyze is disabled")
 
+    # Recovery works without the LLM too (rule-based extraction), so it is always available.
+    recovery_store = RecoveryStore(app.state.db, retention_days=settings.recovery_retention_days)
+    app.state.recovery = RecoveryService(
+        recovery_store, llm=llm, llm_timeout=settings.recovery_llm_timeout
+    )
+    purge = asyncio.create_task(purge_expired_cases(recovery_store))
+
     logger.info("api started", extra={"env": settings.app_env, "llm_model": settings.llm_model})
     yield
+    purge.cancel()
     await http.aclose()
     await app.state.db.close()
     await app.state.redis.aclose()
+
+
+async def purge_expired_cases(store: RecoveryStore) -> None:
+    """Delete expired recovery cases at startup, then daily. Never fatal."""
+    while True:
+        try:
+            deleted = await store.purge_expired()
+            logger.info("purged expired recovery cases", extra={"deleted": deleted})
+        except Exception as exc:
+            logger.warning("recovery purge failed", extra={"error": repr(exc)})
+        await asyncio.sleep(24 * 60 * 60)
 
 
 def url_checkers(settings) -> list:
@@ -147,6 +170,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(analyze.router)
     app.include_router(reports.router)
+    app.include_router(recovery.router)
     return app
 
 

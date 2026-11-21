@@ -9,10 +9,10 @@ own commit and push before the next one starts. The full product spec is in
 | 1 | Skeleton | Empty but working app: API, frontend, database, CI | ✅ Done |
 | 2 | Text analysis MVP | Paste a message → get a scam verdict | ✅ Done |
 | 3 | Knowledge base + RAG | Verdicts backed by official advisories | ✅ Done (needs more advisories) |
-| 4 | Evaluation v1 | Measure how accurate Kavach is | ✅ Done (baseline run to finish) |
+| 4 | Evaluation v1 | Measure how accurate Kavach is | ✅ Done |
 | 5 | Multimodal | Screenshots, call recordings, Hindi | 🚧 Code done — live test pending |
 | 6 | Reputation tools + reports | Check links/UPI IDs/numbers against real databases | 🚧 Code done — live test pending |
-| 7 | Recovery mode | Guided help after losing money | |
+| 7 | Recovery mode | Guided help after losing money | ✅ Done |
 | 8 | Frontend | The full user-facing app | |
 | 9 | Hardening | Security, privacy, tracing, load testing | |
 | 10 | Polish | README, demo, deployment | |
@@ -108,16 +108,15 @@ general knowledge.
 
 ## Phase 4 — Evaluation v1 ✅
 
-> **Status:** built and run. Results in [evals/RESULTS.md](evals/RESULTS.md). On 60 new
-> labelled messages the agent scored **98.8% detection F1, 0 false alarms on 19 genuine
-> messages, and resisted 6 of 6 prompt injections**. Still to do: the baseline stopped at
-> 36/60 when Groq's free tier hit its **200k-tokens-a-day** limit; finish it (and re-judge with
-> the fixed judge) once tokens free up.
+> **Status:** done. Results in [evals/RESULTS.md](evals/RESULTS.md). On 60 new labelled
+> messages the agent scored **98.8% detection F1 with 0 false alarms on 19 genuine messages**;
+> the single-prompt baseline scored 94.1% and **wrongly flagged 21% of genuine messages**. Both
+> resisted 6 of 6 prompt injections. With the fixed judge, 98.3% of explanations and 93.9% of red
+> flags are faithful to the evidence.
 >
 > **Found by the eval:** the agent almost never answers "suspicious", and ~6% of red flags cite
-> an advisory about a different kind of scam. Both are to fix. On the 36 shared cases the
-> single-prompt baseline did as well at detection, so the agent's advantage over it isn't
-> proven yet.
+> an advisory about a different kind of scam. Both are to fix. The agent answers predate the
+> Phase 6 tools; a re-run needs ~250k tokens (more than one free day).
 >
 > **Changes from the spec:** the CI eval gate runs **manually** (Actions → CI → Run workflow),
 > not on every PR. One run uses ~65k tokens, a third of the free daily budget. The judge runs
@@ -205,7 +204,24 @@ in `.env` (see `.env.example`). Any provider without a key is skipped.
 
 ---
 
-## Phase 7 — Recovery mode
+## Phase 7 — Recovery mode ✅
+
+> **Status:** done and tested live (English and Hindi cases end to end, PDF checked). 30 new
+> tests, including 3 against real Postgres (a case survives a restart).
+>
+> **Changes from the spec:**
+> - **No LangGraph checkpointer.** Each case is one JSON row in Postgres (asyncpg, which the
+>   project already uses), with a version number so two answers sent at once can't overwrite
+>   each other. LangGraph's Postgres checkpointer needs `psycopg`, whose async mode doesn't run
+>   on Windows' default event loop. The flow is also just a question loop, so a small state
+>   machine is simpler and easy to delete for privacy.
+> - **Drafts come from templates, not the LLM.** They go to the police and a bank, so every
+>   sentence must come from what the user said. The LLM only reads answers into fields.
+> - **Drafts are in English** (what banks and the portal expect); steps and questions follow the
+>   user's language.
+> - **Added:** resume (`GET /cases/{id}/recovery`), delete, and 30-day auto-delete (planned for
+>   Phase 9, but needed as soon as cases are stored). Recovery keeps working without the LLM.
+> - The PDF bundles Noto Sans fonts (OFL), because built-in PDF fonts have no ₹ and no Hindi.
 
 **Goal:** if someone has already lost money or shared details, guide them step by step.
 

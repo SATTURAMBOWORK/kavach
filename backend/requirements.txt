@@ -11,3 +11,5 @@ tldextract>=5.1
 phonenumbers>=9.0
 pillow>=11.0
 pyyaml>=6.0
+fpdf2>=2.8
+uharfbuzz>=0.40

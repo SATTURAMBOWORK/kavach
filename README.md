@@ -7,9 +7,10 @@ you through recovery.
 
 > Kavach helps you judge risk; it isn't the police or your bank. In an emergency call **1930**.
 
-**Status:** Phase 6 — `POST /analyze` checks pasted text, screenshots and call recordings,
+**Status:** Phase 7 — `POST /analyze` checks pasted text, screenshots and call recordings,
 looks up links, phone numbers and UPI IDs, and cites official advisories. `POST /reports` lets
-users report scammers. An evaluation suite measures accuracy.
+users report scammers. Recovery mode guides someone who has already lost money, and drafts their
+cybercrime complaint and bank letter. An evaluation suite measures accuracy.
 See [PHASES.md](PHASES.md) for progress and [SCAM_SHIELD_SPEC.md](SCAM_SHIELD_SPEC.md) for the
 full plan.
 
@@ -127,11 +128,50 @@ Reports are unverified, so they're handled carefully:
 - 10 reports per hour and 30 per day per IP. If Redis is down, reporting pauses rather than
   running unlimited. Official websites can't be reported.
 
+## Recovery mode (Phase 7)
+
+For someone who has **already** lost money or shared details (`/analyze` returns
+`"intent": "recovery"` when that's what the user describes).
+
+```bash
+CASE=$(python -c "import uuid; print(uuid.uuid4())")   # or the case_id from /analyze
+curl -X POST localhost:8000/cases/$CASE/recovery/start -H "content-type: application/json" \
+  -d '{"description": "Someone from SBI called, I shared the OTP and lost Rs 24,500"}'
+curl -X POST localhost:8000/cases/$CASE/recovery/reply -H "content-type: application/json" \
+  -d '{"text": "yesterday around 6 pm"}'                 # or {"skip": true} / {"finish": true}
+curl localhost:8000/cases/$CASE/recovery/drafts
+curl -X POST localhost:8000/cases/$CASE/recovery/approve -H "content-type: application/json" -d '{}'
+curl -o evidence.pdf localhost:8000/cases/$CASE/recovery/pdf
+curl -X DELETE localhost:8000/cases/$CASE/recovery    # erase the case
+```
+
+1. **What to do right now** comes back immediately, before any questions: call 1930 first
+   when money is involved, then the bank, block the card, remove a remote-access app, and so on,
+   depending on what happened. These steps are fixed rules (English or Hindi), not AI text.
+2. **Questions, only for what's missing.** The first description often answers most of them.
+   Each detail is asked at most once, and any can be skipped. The LLM only reads answers into
+   fields (relative dates like "परसों" become real dates). Code keeps a phone number, UPI ID or
+   transaction ID only if it really appears in what the user wrote.
+3. **Drafts.** A complaint for cybercrime.gov.in, a letter to the bank (when banking details or
+   money were involved), copy-ready form fields and a timeline. They're built from templates,
+   so every sentence comes from something the user said. Gaps stay as visible `[add: ...]`
+   markers. Drafts are in English, which is what banks and the portal expect; the user's own
+   words are quoted as written.
+4. **Review and approve.** The user edits and approves. **Kavach never submits anything.**
+   `GET .../pdf` then gives an evidence pack (Hindi and ₹ render correctly).
+
+Cases are saved in Postgres, so the user can close the app and resume later, even after a
+server restart (`GET /cases/{id}/recovery`). Everything is redacted first, edits included, so an
+OTP, card number or Aadhaar typed anywhere is never stored. Cases are deleted after 30 days. The
+case ID is the only key, so keep it private. If the LLM is down, recovery still works: answers
+are saved and simple rules pick out numbers and UPI IDs.
+
 ## Evaluation (Phase 4)
 
 `python evals/run.py` measures accuracy against 60 labelled messages and compares the agent with
-a single-prompt baseline. Latest results are in [evals/RESULTS.md](evals/RESULTS.md); details
-are in [evals/README.md](evals/README.md).
+a single-prompt baseline. On the latest run the agent had **no false alarms on 19 genuine
+messages, against 21% for the baseline**, with detection F1 98.8% vs 94.1%. Latest results are
+in [evals/RESULTS.md](evals/RESULTS.md); details are in [evals/README.md](evals/README.md).
 
 Known limits: Groq's free tier allows roughly 1–2 analyses per minute
 (the API waits and retries when rate-limited); Romanised Hindi ("Hinglish") is answered in English.
@@ -187,6 +227,7 @@ backend/app/
   tools/    one file per investigation tool
   ingest/   input normaliser (text, image, audio)
   rag/      knowledge-base ingestion and retrieval
+  recovery/ recovery mode: questions, drafts, PDF, case store
   models/   Pydantic schemas, DB models
   core/     config, logging, DB, redaction, LLM client
 backend/tests/

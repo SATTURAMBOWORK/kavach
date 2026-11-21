@@ -59,6 +59,11 @@ class Settings(BaseSettings):
     # Only set true behind a reverse proxy that sets X-Forwarded-For (else clients could spoof it).
     trust_proxy_headers: bool = False
 
+    # Recovery mode (Phase 7)
+    recovery_retention_days: int = 30  # cases are deleted after this
+    recovery_per_hour: int = 60  # recovery steps per client IP
+    recovery_llm_timeout: float = 45.0  # then fall back to rule-based extraction
+
     # Agent limits
     max_tool_calls: int = 8
     tool_timeout: float = 8.0
