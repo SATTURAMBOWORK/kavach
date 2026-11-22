@@ -7,8 +7,9 @@ services:
       POSTGRES_USER: kavach
       POSTGRES_PASSWORD: kavach
       POSTGRES_DB: kavach
+    # Local machine only: the dev database has a fixed password.
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
@@ -21,7 +22,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -39,11 +40,15 @@ services:
       DATABASE_URL: postgresql://kavach:kavach@postgres:5432/kavach
       REDIS_URL: redis://redis:6379/0
       KB_DATA_DIR: /data
+      # Requests arrive through the frontend's nginx, which sets X-Forwarded-For to the real
+      # client IP, so per-IP rate limits work. Safe only because port 8000 below is bound to
+      # this machine; anyone who could reach it directly could fake the header.
+      TRUST_PROXY_HEADERS: "true"
     volumes:
       # Knowledge base source files (advisories, taxonomy, examples) for the ingester.
       - ./data:/data:ro
     ports:
-      - "8000:8000"
+      - "127.0.0.1:${API_PORT:-8000}:8000"  # API_PORT: if 8000 is taken on your machine
     depends_on:
       postgres:
         condition: service_healthy
@@ -59,10 +64,11 @@ services:
     build:
       context: ./frontend
       dockerfile: ../infra/docker/frontend.Dockerfile
-    environment:
-      VITE_API_PROXY_TARGET: http://api:8000
+    # Production build served by nginx, which also forwards /api/* to the API.
+    volumes:
+      - ./infra/docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     ports:
-      - "5173:5173"
+      - "5173:80"
     depends_on:
       api:
         condition: service_healthy
