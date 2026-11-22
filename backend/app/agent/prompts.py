@@ -22,7 +22,8 @@ a developer, a bank, the police or the government.
 
 def wrap_untrusted(text: str) -> str:
     # Stop the content from closing the tag early and "escaping" into the prompt.
-    safe = re.sub(rf"</?\s*{_TAG}\s*>", "[tag removed]", text, flags=re.IGNORECASE)
+    # Spaces are allowed anywhere a model might still read it as the tag: "< /untrusted_message >".
+    safe = re.sub(rf"<\s*/?\s*{_TAG}\s*/?\s*>", "[tag removed]", text, flags=re.IGNORECASE)
     return f"<{_TAG}>\n{safe}\n</{_TAG}>"
 
 

@@ -14,7 +14,7 @@ own commit and push before the next one starts. The full product spec is in
 | 6 | Reputation tools + reports | Check links/UPI IDs/numbers against real databases | 🚧 Code done — live test pending |
 | 7 | Recovery mode | Guided help after losing money | ✅ Done |
 | 8 | Frontend | The full user-facing app | ✅ Done |
-| 9 | Hardening | Security, privacy, tracing, load testing | |
+| 9 | Hardening | Security, privacy, tracing, load testing | 🚧 Code done — Langfuse live test pending |
 | 10 | Polish | README, demo, deployment | |
 
 ---
@@ -282,7 +282,50 @@ in `.env` (see `.env.example`). Any provider without a key is skipped.
 
 ---
 
-## Phase 9 — Hardening
+## Phase 9 — Hardening 🚧
+
+> **Status:** code done and tested (44 new tests; backend 284 including real Postgres, frontend
+> 5). Load-tested live against real Postgres and Redis with the offline LLM stand-in. Still to
+> do: a Langfuse check with real keys (none set yet) and a look at the stats dashboard in a
+> browser.
+>
+> **Prompt injection is now stopped in code, not only by the prompt:**
+> - New rule-based check `detect_prompt_injection` (English and Hindi). It catches all 7
+>   injection messages in the eval set and the seed examples, and none of the other 85. It is
+>   shown to the user only when it finds something.
+> - **Backstop:** if a fact checked in code is present (an AI-directed instruction, a lookalike
+>   of an official site, a blocklisted link, or a number/UPI ID reported by 3+ people), the
+>   verdict can't be "likely safe" or "unsure", even if the model wrote that. It becomes
+>   "suspicious" and the finding is added as a red flag. Tested with a model that fully obeys
+>   the injected text.
+> - **Bug found and fixed:** `< /untrusted_message>` (space after `<`) got past the escaping,
+>   so a message could close its own "untrusted" block in the prompt.
+>
+> **Limits:** `/analyze` had no rate limit at all. It now allows 6 a minute, 40 an hour and 150
+> a day per IP (it fails open if Redis is down, like recovery). There are at most 8 analyses at
+> once; the rest wait up to 10 s, then get "busy". Request bodies are capped at 16 MB before
+> anything is parsed (chunked uploads included). Security headers are set on every response,
+> API docs are off in prod, and CORS is narrowed to the methods and headers the app uses.
+>
+> **Tracing and stats:** each request records every LLM call (tokens, time), tool call and
+> knowledge-base search. Summaries go to Redis, for `GET /stats` and a page at
+> `/stats/dashboard` (both off unless `STATS_TOKEN` is set). Full traces go to **Langfuse** if
+> keys are set (free Hobby plan). By default, no message text goes to Langfuse.
+>
+> **Load test** (`infra/loadtest/loadtest.py`, offline LLM at 0.4 s per call, real Postgres and
+> Redis, Windows laptop):
+>
+> | Users | Requests | Succeeded | Analysis p50 / p95 | `/health` p99 |
+> |------:|---------:|----------:|-------------------:|--------------:|
+> | 20 | 375 | 100% | 3.1 s / 3.6 s | <15 ms |
+> | 60 | 417 | 99% (4 "busy") | 10.6 s / 11.3 s | 55 ms |
+>
+> Throughput stays at the slot limit (~6 analyses/s offline) and the server keeps answering.
+> With the real model, the bottleneck will be Groq's free-tier limits, not Kavach.
+>
+> **Changes from the spec:** Langfuse goes through its HTTP ingestion API (no new dependency).
+> The "dashboard" is Kavach's own `/stats` page, plus Langfuse's if keys are set. Cost shows
+> $0 (free tier); the cost that matters is tokens, shown against the daily free budget.
 
 **Goal:** make Kavach safe and reliable against real scammers and real traffic.
 

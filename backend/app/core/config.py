@@ -64,6 +64,35 @@ class Settings(BaseSettings):
     recovery_per_hour: int = 60  # recovery steps per client IP
     recovery_llm_timeout: float = 45.0  # then fall back to rule-based extraction
 
+    # /analyze limits (Phase 9). Each analysis spends ~3-5k tokens of the free daily LLM budget,
+    # so one client can't use it all up. Fails open if Redis is down.
+    analyze_per_minute: int = 6  # per client IP
+    analyze_per_hour: int = 40
+    analyze_per_day: int = 150
+    # Analyses running at once (each holds LLM calls open). More wait briefly, then get "busy".
+    max_concurrent_analyses: int = 8
+    analysis_queue_wait: float = 10.0
+    # Whole request body, checked before anything is parsed (multipart uploads are otherwise
+    # spooled to disk first). Must exceed the largest allowed upload plus form overhead.
+    max_request_bytes: int = 16 * 1024 * 1024
+
+    # Telemetry (Phase 9). Stats are kept in Redis; GET /stats needs this token (unset: off).
+    stats_token: SecretStr | None = None
+    stats_keep: int = 2000  # most recent requests kept for /stats
+    # Free daily token allowance of LLM_MODEL, to show how much of it is used (Groq free tier).
+    llm_daily_token_budget: int = 200_000
+    # Langfuse tracing, optional (free Hobby plan at cloud.langfuse.com, or self-hosted).
+    langfuse_public_key: SecretStr | None = None
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_host: str = "https://cloud.langfuse.com"
+    # By default only timings, token counts, tool names and verdict labels are sent. True also
+    # sends the (already redacted) prompts and answers, which Langfuse keeps beyond 30 days.
+    langfuse_send_content: bool = False
+
+    # Offline stand-in for the LLM, for load tests and demos without a key. Never in prod.
+    llm_fake: bool = False
+    llm_fake_latency: float = 0.4  # seconds per simulated call
+
     # Agent limits
     max_tool_calls: int = 8
     tool_timeout: float = 8.0

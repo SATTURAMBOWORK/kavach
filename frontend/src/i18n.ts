@@ -55,6 +55,7 @@ const en = {
   offline: "Can't reach Kavach. Check your internet connection and try again.",
   errBusy: "Kavach is busy right now because the free AI service has hit its limit. Please try again in a few minutes. If you've lost money, call 1930 now.",
   errTimeout: "This took too long. Please try again.",
+  errTooMany: "You have checked a lot of messages in a short time. Please wait a few minutes and try again. If you've lost money, call 1930 now.",
   errAiDown: "The AI service isn't answering right now. Please try again in a minute.",
 
   recTitle: "Let's protect your money",
@@ -151,6 +152,7 @@ const hi: Record<StringKey, string> = {
   offline: "Kavach तक नहीं पहुंच पा रहे। इंटरनेट कनेक्शन जांचें और फिर से कोशिश करें।",
   errBusy: "मुफ़्त AI सेवा की सीमा पूरी होने से Kavach अभी व्यस्त है। कुछ मिनट बाद फिर कोशिश करें। अगर पैसे गए हैं, तो अभी 1930 पर कॉल करें।",
   errTimeout: "इसमें बहुत समय लग गया। फिर से कोशिश करें।",
+  errTooMany: "आपने कम समय में बहुत सारे मैसेज जांचे हैं। कुछ मिनट रुककर फिर कोशिश करें। अगर पैसे गए हैं, तो अभी 1930 पर कॉल करें।",
   errAiDown: "AI सेवा अभी जवाब नहीं दे रही। एक मिनट बाद फिर कोशिश करें।",
 
   recTitle: "आइए आपके पैसे बचाएं",
@@ -219,6 +221,7 @@ export const SCAM_TYPES: Record<string, Record<Lang, string>> = {
 // What each check is called on screen (backend tool names).
 export const CHECK_NAMES: Record<string, Record<Lang, string>> = {
   detect_pressure_tactics: { en: "Pressure tricks in the message", hi: "मैसेज में दबाव की चालें" },
+  detect_prompt_injection: { en: "Tricks aimed at AI checkers", hi: "AI जांच को धोखा देने की चाल" },
   check_lookalike_domain: { en: "Fake-looking website name", hi: "नकली दिखने वाली वेबसाइट" },
   get_domain_age: { en: "How old the website is", hi: "वेबसाइट कितनी पुरानी है" },
   expand_short_url: { en: "Where the short link leads", hi: "छोटा लिंक कहां ले जाता है" },

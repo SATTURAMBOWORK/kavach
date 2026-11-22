@@ -39,11 +39,17 @@ export class ApiError extends Error {
 }
 
 /** The app's own (translated) message for an error, or null to show the server's text. */
-export function errorKey(e: unknown): "offline" | "errBusy" | "errTimeout" | "errAiDown" | null {
+const ERROR_KEYS = {
+  0: "offline",
+  429: "errTooMany",
+  502: "errAiDown",
+  503: "errBusy",
+  504: "errTimeout",
+} as const;
+
+export function errorKey(e: unknown): (typeof ERROR_KEYS)[keyof typeof ERROR_KEYS] | null {
   if (!(e instanceof ApiError)) return "offline";
-  return ({ 0: "offline", 503: "errBusy", 504: "errTimeout", 502: "errAiDown" } as const)[
-    e.status as 0 | 503 | 504 | 502
-  ] ?? null;
+  return ERROR_KEYS[e.status as keyof typeof ERROR_KEYS] ?? null;
 }
 
 async function errorFrom(resp: Response): Promise<ApiError> {

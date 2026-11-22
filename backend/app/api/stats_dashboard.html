@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kavach stats</title>
+<style nonce="{{NONCE}}">
+  :root {
+    --bg: #fbfaf7; --panel: #ffffff; --ink: #1c2a4a; --muted: #5b6478; --line: #dcdfe6;
+    --accent: #1f3f8f; --bar: #3d64c4; --bar-bg: #e6eaf4; --bad: #b3261e; --ok: #1e6b3a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12161f; --panel: #1a202c; --ink: #e8ebf2; --muted: #a2aabb; --line: #2c3444;
+      --accent: #9db4f0; --bar: #7c9be6; --bar-bg: #2a3346; --bad: #f2a29c; --ok: #8fd3a4;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; color: var(--accent); }
+  h2 { font-size: 15px; margin: 28px 0 10px; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--muted); }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  input, select, button { font: inherit; padding: 8px 10px; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  input { flex: 1 1 220px; min-width: 0; }
+  button { background: var(--accent); color: var(--bg); border-color: var(--accent);
+    cursor: pointer; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px 14px; }
+  .tile .k { color: var(--muted); font-size: 13px; }
+  .tile .v { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tile .n { color: var(--muted); font-size: 13px; }
+  .meter { height: 8px; background: var(--bar-bg); border-radius: 4px; margin-top: 8px;
+    overflow: hidden; }
+  .meter > div { height: 100%; background: var(--bar); }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 8px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line);
+    white-space: nowrap; }
+  th { color: var(--muted); font-weight: 500; font-size: 13px; }
+  td.num, th.num { text-align: right; }
+  tr:last-child td { border-bottom: 0; }
+  .bad { color: var(--bad); }
+  .days { display: grid; grid-template-columns: 90px 1fr 80px; gap: 6px 10px;
+    align-items: center; font-variant-numeric: tabular-nums; }
+  .days .meter { margin: 0; }
+  #msg { color: var(--bad); min-height: 1.4em; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Kavach stats</h1>
+  <p class="sub">Latency, token use and failures from the most recent requests. No message text
+    or personal data is stored.</p>
+  <form id="f">
+    <input id="token" type="password" placeholder="Stats token" autocomplete="off" required>
+    <select id="hours">
+      <option value="1">Last hour</option>
+      <option value="24" selected>Last 24 hours</option>
+      <option value="168">Last 7 days</option>
+    </select>
+    <button>Load</button>
+  </form>
+  <div id="msg" role="status"></div>
+
+  <div id="out" class="hidden">
+    <div class="tiles" id="tiles"></div>
+    <h2>Requests by route</h2>
+    <div class="scroll"><table id="routes"></table></div>
+    <h2>Steps (LLM calls and checks)</h2>
+    <div class="scroll"><table id="steps"></table></div>
+    <h2>Tokens per day (UTC)</h2>
+    <div class="days" id="days"></div>
+  </div>
+</main>
+<script nonce="{{NONCE}}">
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => (n === null || n === undefined) ? "–" : Number(n).toLocaleString("en-IN");
+  const ms = (n) => (n === null || n === undefined) ? "–"
+    : n >= 1000 ? (n / 1000).toFixed(1) + " s" : Math.round(n) + " ms";
+  const el = (tag, text, cls) => {
+    const e = document.createElement(tag);
+    if (text !== undefined) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  };
+  const meter = (pct) => {
+    const m = el("div", undefined, "meter"), f = el("div");
+    f.style.width = Math.min(100, Math.max(0, pct)) + "%";
+    m.appendChild(f);
+    return m;
+  };
+  const tile = (k, v, n, pct) => {
+    const t = el("div", undefined, "tile");
+    t.append(el("div", k, "k"), el("div", v, "v"));
+    if (n) t.appendChild(el("div", n, "n"));
+    if (pct !== undefined) t.appendChild(meter(pct));
+    return t;
+  };
+  const table = (node, head, rows) => {
+    node.replaceChildren();
+    const tr = el("tr");
+    head.forEach(([h, num]) => tr.appendChild(el("th", h, num ? "num" : "")));
+    node.appendChild(tr);
+    rows.forEach((r) => {
+      const row = el("tr");
+      r.forEach(([v, cls]) => row.appendChild(el("td", v, cls || "")));
+      node.appendChild(row);
+    });
+  };
+
+  try { $("token").value = sessionStorage.getItem("kavach-stats-token") || ""; } catch (e) {}
+
+  async function load(ev) {
+    if (ev) ev.preventDefault();
+    const token = $("token").value.trim();
+    if (!token) return;
+    try { sessionStorage.setItem("kavach-stats-token", token); } catch (e) {}
+    $("msg").textContent = "Loading…";
+    let data;
+    try {
+      const res = await fetch("/stats?hours=" + $("hours").value,
+        { headers: { Authorization: "Bearer " + token } });
+      if (!res.ok) {
+        $("msg").textContent = res.status === 401 ? "Wrong token." : "Error " + res.status;
+        return;
+      }
+      data = await res.json();
+    } catch (e) {
+      $("msg").textContent = "Could not reach the API.";
+      return;
+    }
+    $("msg").textContent = "";
+    render(data);
+    $("out").classList.remove("hidden");
+  }
+
+  function render(d) {
+    const a = d.routes["POST /analyze"] || {}, s = d.routes["POST /analyze/stream"] || {};
+    const okA = (a.outcomes || {}).ok || 0, okS = (s.outcomes || {}).ok || 0;
+    const fails = d.analyses.count - okA - okS;
+    const b = d.budget;
+    const tiles = $("tiles");
+    tiles.replaceChildren(
+      tile("Analyses", fmt(d.analyses.count),
+        fails > 0 ? fmt(fails) + " not answered (busy, timeout, error)" : "all answered"),
+      tile("Analysis time (p50 / p95)",
+        ms((s.latency_ms || a.latency_ms || {}).p50),
+        "p95 " + ms((s.latency_ms || a.latency_ms || {}).p95) + " · streamed"),
+      tile("Tokens per analysis", fmt(d.analyses.tokens_per_analysis.mean),
+        "p95 " + fmt(d.analyses.tokens_per_analysis.p95)),
+      tile("Free tokens used today", (b.used_today_pct ?? 0) + "%",
+        fmt(b.used_today) + " of " + fmt(b.daily_tokens) + " · " + b.model, b.used_today_pct),
+      tile("Cost", "$" + b.cost_usd, "free tier"),
+      tile("Running now", fmt(d.running_analyses), "analyses in progress"),
+    );
+
+    table($("routes"),
+      [["Route"], ["Requests", 1], ["OK", 1], ["Failed", 1], ["p50", 1], ["p95", 1], ["Tokens", 1]],
+      Object.entries(d.routes).map(([route, r]) => {
+        const ok = r.outcomes.ok || 0, bad = r.requests - ok;
+        const detail = Object.entries(r.outcomes).filter(([k]) => k !== "ok")
+          .map(([k, v]) => k + " " + v).join(", ");
+        return [[route], [fmt(r.requests), "num"], [fmt(ok), "num"],
+          [bad ? fmt(bad) + " (" + detail + ")" : "0", bad ? "num bad" : "num"],
+          [ms(r.latency_ms.p50), "num"], [ms(r.latency_ms.p95), "num"], [fmt(r.tokens), "num"]];
+      }));
+
+    table($("steps"),
+      [["Step"], ["Kind"], ["Calls", 1], ["Failed", 1], ["p50", 1], ["p95", 1], ["Max", 1]],
+      d.steps.map((st) => [[st.name], [st.kind === "generation" ? "LLM" : "check"],
+        [fmt(st.calls), "num"], [fmt(st.failed), st.failed ? "num bad" : "num"],
+        [ms(st.latency_ms.p50), "num"], [ms(st.latency_ms.p95), "num"],
+        [ms(st.latency_ms.max), "num"]]));
+
+    const days = $("days");
+    days.replaceChildren();
+    const entries = Object.entries(d.tokens_by_day).reverse();
+    const max = Math.max(b.daily_tokens || 0, ...entries.map(([, v]) => v), 1);
+    entries.forEach(([day, v]) => {
+      days.append(el("div", day), meter(100 * v / max), el("div", fmt(v), "num"));
+    });
+  }
+
+  $("f").addEventListener("submit", load);
+  $("hours").addEventListener("change", () => load());
+  if ($("token").value) load();
+})();
+</script>
+</body>
+</html>

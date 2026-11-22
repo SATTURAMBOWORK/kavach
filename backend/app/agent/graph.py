@@ -23,13 +23,23 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from app.agent.prompts import EXPLAIN_SYSTEM, INTENT_SYSTEM, VERDICT_SYSTEM, wrap_untrusted
+from app.core import telemetry
 from app.core.identifiers import url_host
 from app.core.llm import LLMError
 from app.models.inputs import NormalisedInput
 from app.models.verdict import SCAM_TYPES, Intent, Label, RedFlag, Verdict
 from app.recovery.guidance import immediate_steps
 from app.recovery.models import CaseDetails
-from app.tools import domain_age, expand_url, lookalike, patterns, phone, pressure, upi
+from app.tools import (
+    domain_age,
+    expand_url,
+    injection,
+    lookalike,
+    patterns,
+    phone,
+    pressure,
+    upi,
+)
 from app.tools import url_reputation as url_reputation_tool
 from app.tools.base import ToolContext, ToolResult, registrable_domain
 from app.tools.known_domains import URL_SHORTENERS
@@ -119,6 +129,9 @@ def plan_checks_for(inp: NormalisedInput, url_reputation: bool = False) -> list[
     `url_reputation`: a link-reputation provider or the community-reports store is configured.
     Phone numbers and UPI IDs are always checked (offline, plus reports if available)."""
     calls: list[Call] = [(pressure.NAME, "message")]
+    if injection.find_injection(inp.text):
+        # Only listed when found: "no AI-directed text" is not worth showing ordinary users.
+        calls.append((injection.NAME, "message"))
     for url in inp.entities.urls:
         host = urlsplit(url if "://" in url else "http://" + url).hostname or ""
         if registrable_domain(host) in URL_SHORTENERS:
@@ -155,6 +168,43 @@ def follow_ups(result: ToolResult, url_reputation: bool = False) -> list[Call]:
     return []
 
 
+_SIGNAL_FLAGS = {
+    "en": {
+        injection.NAME: "The message tries to trick AI checkers",
+        lookalike.NAME: "The website imitates an official one",
+        url_reputation_tool.NAME: "The link is listed as dangerous",
+        upi.NAME: "This UPI ID has been reported as a scam",
+        phone.NAME: "This number has been reported as a scam",
+    },
+    "hi": {
+        injection.NAME: "संदेश AI जांच को धोखा देने की कोशिश करता है",
+        lookalike.NAME: "वेबसाइट किसी आधिकारिक वेबसाइट की नकल है",
+        url_reputation_tool.NAME: "यह लिंक खतरनाक के रूप में दर्ज है",
+        upi.NAME: "इस UPI ID की धोखाधड़ी के रूप में शिकायत हुई है",
+        phone.NAME: "इस नंबर की धोखाधड़ी के रूप में शिकायत हुई है",
+    },
+}
+
+
+def hard_signals(results: list[ToolResult]) -> list[ToolResult]:
+    """Successful checks whose finding is decided in code and is never true of a genuine
+    message: an AI-directed instruction, a lookalike of an official domain, a blocklisted link,
+    or a number/UPI ID that several different people reported."""
+    out = []
+    for r in results:
+        if not r.ok:
+            continue
+        d = r.data
+        if (
+            (r.tool == injection.NAME and d.get("detected"))
+            or (r.tool == lookalike.NAME and d.get("suspicious"))
+            or (r.tool == url_reputation_tool.NAME and d.get("flagged"))
+            or (r.tool in (upi.NAME, phone.NAME) and d.get("reported"))
+        ):
+            out.append(r)
+    return out
+
+
 def finalise_verdict(
     draft: VerdictDraft, results: list[ToolResult], language: str, min_confidence: float
 ) -> Verdict:
@@ -177,14 +227,35 @@ def finalise_verdict(
         scam_type = "other"
 
     label = draft.label
+    confidence = draft.confidence
     if label in ("scam", "suspicious") and not flags:
         label = "unsure"  # a scam verdict with no evidence isn't allowed
-    if draft.confidence < min_confidence:
+    if confidence < min_confidence:
         label = "unsure"
+
+    # The reverse rule: some findings are facts checked in code, not opinions. If one is present,
+    # the message can't be "likely safe" or "unsure", whatever the model wrote. This is the
+    # backstop if a message manages to talk the model into calling it safe.
+    signals = hard_signals(results)
+    if signals and label in ("likely_safe", "unsure"):
+        logger.info(
+            "verdict raised by hard signals",
+            extra={"from": label, "signals": [r.tool for r in signals]},
+        )
+        label = "suspicious"
+        # The model's confidence was in a different label; use a modest one of our own.
+        confidence = max(min_confidence, 0.6)
+        cited = {f.source for f in flags}
+        for r in signals:
+            if r.tool not in cited:
+                cited.add(r.tool)
+                flags.append(
+                    RedFlag(flag=_SIGNAL_FLAGS[language][r.tool], evidence=r.summary, source=r.tool)
+                )
 
     return Verdict(
         label=label,
-        confidence=round(draft.confidence, 2),
+        confidence=round(confidence, 2),
         scam_type=scam_type if label in ("scam", "suspicious", "unsure") else None,
         red_flags=flags,
         what_to_do=[s for s in draft.what_to_do if s.strip()][:5] or _DEFAULT_STEPS[language],
@@ -338,7 +409,7 @@ class Analyzer:
         if self.retriever is None:
             return {}  # knowledge base not configured
         try:
-            async with asyncio.timeout(self.tool_timeout):
+            async with telemetry.span(patterns.NAME), asyncio.timeout(self.tool_timeout):
                 result = await patterns.search_scam_patterns(
                     state["input"].text,
                     self.retriever,
@@ -401,8 +472,16 @@ class Analyzer:
     # --- helpers ---
 
     async def _run_one(self, call: Call, inp: NormalisedInput) -> ToolResult:
+        async with telemetry.span(call[0]) as s:
+            result = await self._run_tool(call, inp)
+            s.ok = result.ok
+        return result
+
+    async def _run_tool(self, call: Call, inp: NormalisedInput) -> ToolResult:
         name, arg = call
         try:
+            if name == injection.NAME:
+                return injection.detect_prompt_injection(inp.text)
             if name == pressure.NAME:
                 async with asyncio.timeout(self.llm_timeout):
                     return await pressure.detect_pressure_tactics(inp.text, self.ctx.llm)

@@ -8,11 +8,14 @@ import asyncio
 import base64
 import json
 import logging
+import time
 from collections.abc import AsyncIterator
 from typing import Protocol, TypeVar
 
 import httpx
 from pydantic import BaseModel, ValidationError
+
+from app.core import telemetry
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +81,7 @@ class OpenAICompatibleLLM:
             },
             {"role": "user", "content": _user_content(user, images)},
         ]
-        content = await self._chat(messages)
+        content = await self._chat(messages, schema.__name__)
         try:
             return schema.model_validate_json(content)
         except ValidationError as exc:
@@ -94,7 +97,7 @@ class OpenAICompatibleLLM:
                     "Return the corrected JSON object only.",
                 },
             ]
-            content = await self._chat(messages)
+            content = await self._chat(messages, schema.__name__ + " (repair)")
             try:
                 return schema.model_validate_json(content)
             except ValidationError as exc2:
@@ -113,6 +116,23 @@ class OpenAICompatibleLLM:
         }
         if self._reasoning_effort:
             body["reasoning_effort"] = self._reasoning_effort
+        obs = _observation("explanation (stream)", self._model, body["messages"])
+        parts: list[str] = []
+        try:
+            async for piece in self._stream_attempts(body, obs):
+                parts.append(piece)
+                yield piece
+            obs.ok = True
+        except LLMError as exc:
+            obs.error = str(exc)[:200]
+            raise
+        finally:
+            obs.end = time.time()
+            if obs.input is not None:
+                obs.output = "".join(parts)
+            telemetry.record(obs)
+
+    async def _stream_attempts(self, body: dict, obs: telemetry.Observation) -> AsyncIterator[str]:
         last_error: Exception | None = None
         yielded = False
         for attempt in range(self._attempts):
@@ -140,7 +160,12 @@ class OpenAICompatibleLLM:
                             data = line[5:].strip()
                             if data == "[DONE]":
                                 return
-                            choices = json.loads(data).get("choices") or []
+                            chunk = json.loads(data)
+                            usage = chunk.get("usage") or (chunk.get("x_groq") or {}).get("usage")
+                            if usage:  # sent with the last chunk
+                                obs.input_tokens = usage.get("prompt_tokens")
+                                obs.output_tokens = usage.get("completion_tokens")
+                            choices = chunk.get("choices") or []
                             # Reasoning models stream their thinking separately; only the
                             # answer (`content`) is passed on.
                             piece = (
@@ -160,7 +185,24 @@ class OpenAICompatibleLLM:
             f"LLM API unavailable: {last_error!r}", status=getattr(last_error, "status", None)
         )
 
-    async def _chat(self, messages: list[dict]) -> str:
+    async def _chat(self, messages: list[dict], name: str = "chat") -> str:
+        obs = _observation(name, self._model, messages)
+        try:
+            content, usage = await self._chat_attempts(messages)
+            obs.ok = True
+            obs.input_tokens = usage.get("prompt_tokens")
+            obs.output_tokens = usage.get("completion_tokens")
+            if obs.input is not None:
+                obs.output = content
+            return content
+        except LLMError as exc:
+            obs.error = str(exc)[:200]
+            raise
+        finally:
+            obs.end = time.time()
+            telemetry.record(obs)
+
+    async def _chat_attempts(self, messages: list[dict]) -> tuple[str, dict]:
         body = {
             "model": self._model,
             "messages": messages,
@@ -196,7 +238,7 @@ class OpenAICompatibleLLM:
                             "completion_tokens": usage.get("completion_tokens"),
                         },
                     )
-                    return data["choices"][0]["message"]["content"]
+                    return data["choices"][0]["message"]["content"], usage
             except (httpx.TimeoutException, httpx.TransportError) as exc:
                 last_error = exc
             except httpx.HTTPStatusError as exc:
@@ -208,6 +250,21 @@ class OpenAICompatibleLLM:
         raise LLMError(
             f"LLM API unavailable: {last_error!r}", status=getattr(last_error, "status", None)
         )
+
+
+def _observation(name: str, model: str, messages: list[dict]) -> telemetry.Observation:
+    """A generation record; `ok`/`end`/tokens are filled in when the call finishes. Prompts are
+    kept only when telemetry content is enabled (images are never kept)."""
+    keep = telemetry.content_enabled()
+    return telemetry.Observation(
+        kind="generation",
+        name=name,
+        start=time.time(),
+        end=0.0,
+        model=model,
+        ok=False,
+        input=[m for m in messages if isinstance(m.get("content"), str)] if keep else None,
+    )
 
 
 def _user_content(text: str, images: list[Image] | None) -> str | list[dict]:

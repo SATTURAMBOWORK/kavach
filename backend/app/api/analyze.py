@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Annotated
 from uuid import UUID, uuid4
@@ -10,9 +11,13 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import StreamingResponse
 
 from app.agent.graph import AnalysisResult, Analyzer
+from app.api.reports import client_ip
 from app.core.config import get_settings
+from app.core.limits import AnalysisSlots, Busy
 from app.core.llm import LLMError
+from app.core.ratelimit import Limit, RateLimiter, RateLimitUnavailable
 from app.core.stt import STTError
+from app.core.telemetry import annotate
 from app.ingest.media import MediaError, normalise_audio, normalise_image
 from app.ingest.text import normalise_text
 from app.models.inputs import NormalisedInput
@@ -23,6 +28,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["analyze"])
 
 _NOT_CONFIGURED = "AI model is not configured. Set GROQ_API_KEY in .env and restart the API."
+_BUSY = "Kavach is busy right now. Please try again in a minute."
 
 
 def get_analyzer(request: Request) -> Analyzer:
@@ -30,6 +36,51 @@ def get_analyzer(request: Request) -> Analyzer:
     if analyzer is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, _NOT_CONFIGURED)
     return analyzer
+
+
+def get_slots(request: Request) -> AnalysisSlots | None:
+    return getattr(request.app.state, "slots", None)
+
+
+async def rate_limit(request: Request) -> None:
+    """Per-IP limits: each analysis spends part of the free daily LLM budget. Fails open like
+    recovery mode: refusing someone checking a scam because Redis is down would be worse."""
+    limiter: RateLimiter | None = getattr(request.app.state, "rate_limiter", None)
+    if limiter is None:
+        return
+    settings = get_settings()
+    try:
+        retry_after = await limiter.hit(
+            "analyze",
+            client_ip(request),
+            [
+                Limit(settings.analyze_per_minute, 60),
+                Limit(settings.analyze_per_hour, 3600),
+                Limit(settings.analyze_per_day, 86400),
+            ],
+        )
+    except RateLimitUnavailable as exc:
+        logger.warning("rate limiter unavailable, allowing", extra={"error": str(exc)})
+        return
+    if retry_after is not None:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "You have checked a lot of messages in a short time. Please wait a little and try "
+            "again.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
+@asynccontextmanager
+async def _slot(slots: AnalysisSlots | None):
+    if slots is None:
+        yield
+        return
+    try:
+        async with slots.slot():
+            yield
+    except Busy as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, _BUSY) from exc
 
 
 def get_vision_llm(request: Request):
@@ -115,6 +166,7 @@ async def _normalise(
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY, f"Couldn't read the {what} right now. Please try again."
         ) from exc
+    annotate(source=normalised.source)
     logger.info(
         "analyze",
         extra={
@@ -143,6 +195,7 @@ def _response(case_id: UUID, result: AnalysisResult) -> AnalyzeResponse:
 
 
 def _log_verdict(case_id: UUID, result: AnalysisResult) -> None:
+    annotate(label=result.verdict.label, intent=result.intent, outcome="ok")
     logger.info(
         "verdict",
         extra={
@@ -172,9 +225,10 @@ Audio = Annotated[UploadFile | None, File()]
 Lang = Annotated[Language | None, Form()]
 
 
-@router.post("/analyze", response_model=AnalyzeResponse)
+@router.post("/analyze", response_model=AnalyzeResponse, dependencies=[Depends(rate_limit)])
 async def analyze(
     analyzer: Annotated[Analyzer, Depends(get_analyzer)],
+    slots: Annotated[AnalysisSlots | None, Depends(get_slots)],
     vision_llm: Annotated[object, Depends(get_vision_llm)],
     transcriber: Annotated[object, Depends(get_transcriber)],
     text: Text = None,
@@ -187,6 +241,11 @@ async def analyze(
     optional note that is analysed together with it."""
     sub = await _submission(text, image, audio, lang, vision_llm, transcriber)
     case_id = uuid4()
+    async with _slot(slots):
+        return await _analyze(analyzer, sub, vision_llm, transcriber, case_id)
+
+
+async def _analyze(analyzer, sub, vision_llm, transcriber, case_id) -> AnalyzeResponse:
     normalised, prior = await _normalise(sub, vision_llm, transcriber, case_id)
     try:
         async with asyncio.timeout(get_settings().analyze_timeout):
@@ -216,9 +275,11 @@ _STEPS = {
     "/analyze/stream",
     response_class=StreamingResponse,
     responses={200: {"content": {"text/event-stream": {}}}},
+    dependencies=[Depends(rate_limit)],
 )
 async def analyze_stream(
     analyzer: Annotated[Analyzer, Depends(get_analyzer)],
+    slots: Annotated[AnalysisSlots | None, Depends(get_slots)],
     vision_llm: Annotated[object, Depends(get_vision_llm)],
     transcriber: Annotated[object, Depends(get_transcriber)],
     text: Text = None,
@@ -241,6 +302,15 @@ async def analyze_stream(
 
     async def events() -> AsyncIterator[str]:
         try:
+            async with _slot(slots):
+                async for event in _events():
+                    yield event
+        except HTTPException as exc:
+            annotate(outcome="busy" if exc.status_code == 503 else "error")
+            yield _sse("error", {"status": exc.status_code, "detail": exc.detail})
+
+    async def _events() -> AsyncIterator[str]:
+        try:
             if sub.image is not None or sub.audio is not None:
                 yield _sse("step", {"step": "reading"})
             normalised, prior = await _normalise(sub, vision_llm, transcriber, case_id)
@@ -258,11 +328,14 @@ async def analyze_stream(
                         _log_verdict(case_id, ev.result)
                         yield _sse("done", _response(case_id, ev.result).model_dump(mode="json"))
         except HTTPException as exc:
+            annotate(outcome="rejected" if exc.status_code < 500 else "error")
             yield _sse("error", {"status": exc.status_code, "detail": exc.detail})
         except TimeoutError:
+            annotate(outcome="timeout")
             yield _sse("error", {"status": 504, "detail": _TIMEOUT})
         except LLMError as exc:
             err = _llm_failure(case_id, exc)
+            annotate(outcome="busy" if err.status_code == 503 else "error")
             yield _sse("error", {"status": err.status_code, "detail": err.detail})
 
     return StreamingResponse(

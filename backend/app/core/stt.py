@@ -8,6 +8,7 @@ from typing import Protocol
 
 import httpx
 
+from app.core import telemetry
 from app.core.llm import _RETRY_STATUS, MAX_RETRY_WAIT, _retry_after
 
 logger = logging.getLogger(__name__)
@@ -55,11 +56,13 @@ class WhisperTranscriber:
     async def transcribe(
         self, data: bytes, filename: str, language: str | None = None
     ) -> Transcript:
-        body = await self._request(data, filename, language)
+        async with telemetry.span("speech_to_text"):
+            body = await self._request(data, filename, language)
         detected = str(body.get("language") or "").lower()
         if language is None and detected in _RETRY_AS_HINDI:
             logger.info("transcript came back in Urdu script; retrying as Hindi")
-            body = await self._request(data, filename, "hi")
+            async with telemetry.span("speech_to_text (as Hindi)"):
+                body = await self._request(data, filename, "hi")
             detected = "hindi"
         return Transcript(
             text=str(body.get("text") or "").strip(),
