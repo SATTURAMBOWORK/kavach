@@ -21,7 +21,7 @@ from app.core.telemetry import annotate
 from app.ingest.media import MediaError, normalise_audio, normalise_image
 from app.ingest.text import normalise_text
 from app.models.inputs import NormalisedInput
-from app.models.verdict import AnalyzeResponse, CheckSummary, Language
+from app.models.verdict import AnalyzeResponse, CheckSummary, InvestigationSummary, Language
 from app.tools.base import ToolResult
 
 logger = logging.getLogger(__name__)
@@ -191,6 +191,11 @@ def _response(case_id: UUID, result: AnalysisResult) -> AnalyzeResponse:
             CheckSummary(tool=r.tool, input=r.input, ok=r.ok, summary=r.summary)
             for r in result.results
         ],
+        investigation=(
+            InvestigationSummary(reason=inv.reason, checks=inv.steps, first_label=inv.first_label)
+            if (inv := result.investigation) is not None and inv.steps
+            else None
+        ),
     )
 
 
@@ -268,6 +273,7 @@ _STEPS = {
     "run_tools": "checked",
     "retrieve_patterns": "advisories",
     "decide_verdict": "verdict",
+    "investigate_started": "investigating",
 }
 
 
@@ -289,7 +295,9 @@ async def analyze_stream(
 ) -> StreamingResponse:
     """Same input as `/analyze`, answered as Server-Sent Events so the app can show progress:
 
-    - `step` `{"step": "reading" | "checking" | "checked" | "advisories" | "verdict"}`
+    - `step` `{"step": "reading" | "checking" | "checked" | "advisories" | "verdict" |
+      "investigating"}`. "investigating" only when the first verdict wasn't confident and Kavach
+      looks closer (sent as that starts); a second "verdict" step follows
     - `checks` `[CheckSummary]` once the checks have run
     - `verdict` an AnalyzeResponse with an empty explanation, as soon as the verdict is decided
     - `explanation` `{"text": "..."}` pieces of the explanation as they are written

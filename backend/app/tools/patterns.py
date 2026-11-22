@@ -1,6 +1,7 @@
 """search_scam_patterns: find official advisories and known examples that match the message."""
 
 from collections import Counter
+from dataclasses import dataclass
 from typing import Protocol
 
 from app.rag.retrieve import Match
@@ -14,17 +15,34 @@ class Retriever(Protocol):
     async def search(self, text: str, k: int = 3) -> list[Match]: ...
 
 
+@dataclass(frozen=True)
+class Cutoffs:
+    """When a match is close enough to show. Calibrated with evals/retrieval.py."""
+
+    similarity: float = 0.25  # cosine, examples (and advisories when reranked, see below)
+    similarity_advisory: float = 0.20  # cosine, advisories, without reranking
+    rerank: float = 0.30  # reranker score, examples
+    rerank_advisory: float = 0.10  # reranker score, advisories
+
+    def relevant(self, m: Match) -> bool:
+        if m.rerank_score is None:  # reranking off, or it failed for this request
+            cut = self.similarity_advisory if m.kind == "advisory" else self.similarity
+            return m.similarity >= cut
+        if m.kind == "example":
+            return m.rerank_score >= self.rerank
+        # Advice is written as advice, not as a scam message, so the reranker scores even
+        # fitting sections low and its score alone can't separate them from loose ones. Both
+        # signals together halve the advice shown for genuine messages (see evals/RETRIEVAL.md).
+        return m.rerank_score >= self.rerank_advisory and m.similarity >= self.similarity
+
+
+DEFAULT_CUTOFFS = Cutoffs()
+
+
 async def search_scam_patterns(
-    text: str,
-    retriever: Retriever,
-    k: int = 3,
-    min_similarity: float = 0.25,
-    min_similarity_advisory: float = 0.20,
+    text: str, retriever: Retriever, k: int = 3, cutoffs: Cutoffs = DEFAULT_CUTOFFS
 ) -> ToolResult:
-    matches = [
-        m for m in await retriever.search(text, k=k)
-        if m.similarity >= (min_similarity_advisory if m.kind == "advisory" else min_similarity)
-    ]  # fmt: skip
+    matches = [m for m in await retriever.search(text, k=k) if cutoffs.relevant(m)]
     advisories = [m for m in matches if m.kind == "advisory" and m.source_url]
     examples = [m for m in matches if m.kind == "example"]
 

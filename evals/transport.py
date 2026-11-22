@@ -22,7 +22,7 @@ from pathlib import Path
 
 import httpx
 
-_CACHED_PATHS = ("/chat/completions", "/embeddings")
+_CACHED_PATHS = ("/chat/completions", "/embeddings", "/rerank")
 _DURATION = re.compile(r"(?:(\d+(?:\.\d+)?)h)?(?:(\d+(?:\.\d+)?)m(?!s))?(?:(\d+(?:\.\d+)?)s)?"
                        r"(?:(\d+(?:\.\d+)?)ms)?")  # fmt: skip
 

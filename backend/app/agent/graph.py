@@ -2,11 +2,17 @@
 
     classify_intent -> plan_checks -> run_tools -> retrieve_patterns -> decide_verdict -> explain
     classify_intent --(already lost money / shared details)--> recovery_handoff
+    decide_verdict --(not confident)--> investigate --(new evidence)--> decide_verdict (once)
 
-Tool selection is rule-based on the extracted entities rather than left to the LLM: it is cheaper,
-predictable, and scammer-written text can't talk the agent into calling (or skipping) a tool.
-`run_tools` still loops — results can schedule follow-up checks (a short link's real destination
-gets its own domain checks) — under a hard cap on total tool calls.
+The first round of checks is chosen by rules from the extracted entities: cheap, predictable,
+and scammer-written text can't talk the agent out of a check. `run_tools` still loops (a short
+link's real destination gets its own domain checks) under a hard cap on total tool calls.
+
+When the first verdict is not confident, the model itself decides what else to look at
+(`investigate`): open a link's page, or search the official advisories with its own description
+of the suspected scam. Code bounds that choice: only actions from a fixed menu, only links that
+are in the message, at most `max_investigation_steps`, one round. The code rules on the verdict
+(`finalise_verdict`, including the hard-signal backstop) apply to the second verdict too.
 """
 
 import asyncio
@@ -22,10 +28,17 @@ from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
-from app.agent.prompts import EXPLAIN_SYSTEM, INTENT_SYSTEM, VERDICT_SYSTEM, wrap_untrusted
+from app.agent.prompts import (
+    EXPLAIN_SYSTEM,
+    INTENT_SYSTEM,
+    INVESTIGATE_SYSTEM,
+    VERDICT_SYSTEM,
+    wrap_untrusted,
+)
 from app.core import telemetry
 from app.core.identifiers import url_host
 from app.core.llm import LLMError
+from app.core.redaction import redact
 from app.models.inputs import NormalisedInput
 from app.models.verdict import SCAM_TYPES, Intent, Label, RedFlag, Verdict
 from app.recovery.guidance import immediate_steps
@@ -34,6 +47,7 @@ from app.tools import (
     domain_age,
     expand_url,
     injection,
+    inspect_link,
     lookalike,
     patterns,
     phone,
@@ -93,6 +107,26 @@ class Explanation(BaseModel):
     explanation: str
 
 
+class InvestigationStep(BaseModel):
+    action: Literal["inspect_link", "search_knowledge_base"]
+    target: str = Field(description="The link to open, or the description to search for")
+
+
+class InvestigationPlan(BaseModel):
+    reason: str
+    steps: list[InvestigationStep]
+
+
+@dataclass
+class Investigation:
+    """What the agent chose to look at after an unconfident first verdict."""
+
+    reason: str
+    steps: list[str]  # tool names actually run, in order
+    first_label: Label
+    first_confidence: float
+
+
 class AgentState(TypedDict, total=False):
     input: NormalisedInput
     intent: Intent
@@ -100,6 +134,8 @@ class AgentState(TypedDict, total=False):
     results: list[ToolResult]
     verdict: Verdict
     explanation: str
+    investigated: bool
+    investigation: Investigation | None
 
 
 @dataclass
@@ -108,6 +144,7 @@ class AnalysisResult:
     verdict: Verdict
     explanation: str
     results: list[ToolResult]
+    investigation: Investigation | None = None
 
 
 @dataclass
@@ -172,6 +209,7 @@ _SIGNAL_FLAGS = {
     "en": {
         injection.NAME: "The message tries to trick AI checkers",
         lookalike.NAME: "The website imitates an official one",
+        inspect_link.NAME: "The linked page pretends to be a bank or brand and asks for details",
         url_reputation_tool.NAME: "The link is listed as dangerous",
         upi.NAME: "This UPI ID has been reported as a scam",
         phone.NAME: "This number has been reported as a scam",
@@ -179,6 +217,7 @@ _SIGNAL_FLAGS = {
     "hi": {
         injection.NAME: "संदेश AI जांच को धोखा देने की कोशिश करता है",
         lookalike.NAME: "वेबसाइट किसी आधिकारिक वेबसाइट की नकल है",
+        inspect_link.NAME: "लिंक वाला पेज बैंक या ब्रांड होने का दिखावा करके जानकारी मांगता है",
         url_reputation_tool.NAME: "यह लिंक खतरनाक के रूप में दर्ज है",
         upi.NAME: "इस UPI ID की धोखाधड़ी के रूप में शिकायत हुई है",
         phone.NAME: "इस नंबर की धोखाधड़ी के रूप में शिकायत हुई है",
@@ -189,7 +228,8 @@ _SIGNAL_FLAGS = {
 def hard_signals(results: list[ToolResult]) -> list[ToolResult]:
     """Successful checks whose finding is decided in code and is never true of a genuine
     message: an AI-directed instruction, a lookalike of an official domain, a blocklisted link,
-    or a number/UPI ID that several different people reported."""
+    a page whose title claims a brand it isn't while asking for secrets, or a number/UPI ID
+    that several different people reported."""
     out = []
     for r in results:
         if not r.ok:
@@ -198,6 +238,7 @@ def hard_signals(results: list[ToolResult]) -> list[ToolResult]:
         if (
             (r.tool == injection.NAME and d.get("detected"))
             or (r.tool == lookalike.NAME and d.get("suspicious"))
+            or (r.tool == inspect_link.NAME and d.get("suspicious"))
             or (r.tool == url_reputation_tool.NAME and d.get("flagged"))
             or (r.tool in (upi.NAME, phone.NAME) and d.get("reported"))
         ):
@@ -210,7 +251,11 @@ def finalise_verdict(
 ) -> Verdict:
     """Enforce the product rules on the model's draft instead of trusting it to follow them."""
     # Valid sources: a tool that ran successfully, or an advisory the knowledge base returned.
-    valid_sources = {r.tool for r in results if r.ok} | {
+    # A page check that found nothing (taken down, no form) is not evidence of anything, so it
+    # can't be cited, however the model reads a 404.
+    valid_sources = {
+        r.tool for r in results if r.ok and (r.tool != inspect_link.NAME or inspect_link.found(r))
+    } | {
         a["source_url"]
         for r in results
         if r.tool == patterns.NAME and r.ok
@@ -274,8 +319,10 @@ class Analyzer:
         min_confidence: float = 0.55,
         retriever: Retriever | None = None,
         rag_top_k: int = 3,
-        rag_min_similarity: float = 0.25,
-        rag_min_similarity_advisory: float = 0.20,
+        rag_cutoffs: patterns.Cutoffs = patterns.DEFAULT_CUTOFFS,
+        investigate: bool = True,
+        investigate_below: float = 0.7,
+        max_investigation_steps: int = 2,
     ) -> None:
         self.ctx = ctx
         self.max_tool_calls = max_tool_calls
@@ -284,8 +331,10 @@ class Analyzer:
         self.min_confidence = min_confidence
         self.retriever = retriever
         self.rag_top_k = rag_top_k
-        self.rag_min_similarity = rag_min_similarity
-        self.rag_min_similarity_advisory = rag_min_similarity_advisory
+        self.rag_cutoffs = rag_cutoffs
+        self.investigate_enabled = investigate
+        self.investigate_below = investigate_below
+        self.max_investigation_steps = max_investigation_steps
         self.graph = self._build()
 
     async def run(
@@ -298,6 +347,7 @@ class Analyzer:
             verdict=state["verdict"],
             explanation=state["explanation"],
             results=state["results"],
+            investigation=state.get("investigation"),
         )
 
     async def stream(
@@ -308,17 +358,25 @@ class Analyzer:
         state: dict[str, Any] = {"input": inp, "results": list(prior_results or [])}
         async for mode, chunk in self.graph.astream(
             dict(state),
-            config={"configurable": {"stream_explanation": True}},
+            config={"configurable": {"stream_explanation": True}},  # also: progress events
             stream_mode=["updates", "custom"],
         ):
             if mode == "custom":
                 if "explanation_delta" in chunk:
                     yield AnalysisEvent("explanation_delta", text=chunk["explanation_delta"])
+                elif "started" in chunk:  # a slow step announcing itself before it finishes
+                    yield AnalysisEvent("step", step=f"{chunk['started']}_started")
                 continue
             for node, update in chunk.items():
                 state.update(update or {})
                 yield AnalysisEvent("step", step=node)
-                if node in ("decide_verdict", "recovery_handoff"):
+                # The verdict is final once nothing but the explanation follows.
+                final = (
+                    node == "recovery_handoff"
+                    or (node == "decide_verdict" and self._after_verdict(state) == "explain")
+                    or (node == "investigate" and self._after_investigation(state) == "explain")
+                )
+                if final:
                     yield AnalysisEvent("verdict", result=self._result(state, explanation=""))
         yield AnalysisEvent("done", result=self._result(state))
 
@@ -329,6 +387,7 @@ class Analyzer:
             verdict=state["verdict"],
             explanation=state.get("explanation", "") if explanation is None else explanation,
             results=state.get("results", []),
+            investigation=state.get("investigation"),
         )
 
     def _build(self):
@@ -338,6 +397,7 @@ class Analyzer:
         g.add_node("run_tools", self.run_tools)
         g.add_node("retrieve_patterns", self.retrieve_patterns)
         g.add_node("decide_verdict", self.decide_verdict)
+        g.add_node("investigate", self.investigate)
         g.add_node("explain", self.explain)
         g.add_edge(START, "classify_intent")
         g.add_node("recovery_handoff", self.recovery_handoff)
@@ -349,7 +409,10 @@ class Analyzer:
         g.add_edge("plan_checks", "run_tools")
         g.add_edge("run_tools", "retrieve_patterns")
         g.add_edge("retrieve_patterns", "decide_verdict")
-        g.add_edge("decide_verdict", "explain")
+        g.add_conditional_edges("decide_verdict", self._after_verdict, ["investigate", "explain"])
+        g.add_conditional_edges(
+            "investigate", self._after_investigation, ["decide_verdict", "explain"]
+        )
         g.add_edge("explain", END)
         return g.compile()
 
@@ -414,8 +477,7 @@ class Analyzer:
                     state["input"].text,
                     self.retriever,
                     k=self.rag_top_k,
-                    min_similarity=self.rag_min_similarity,
-                    min_similarity_advisory=self.rag_min_similarity_advisory,
+                    cutoffs=self.rag_cutoffs,
                 )
         except Exception as exc:
             logger.warning("knowledge base search failed", extra={"error": repr(exc)})
@@ -441,6 +503,129 @@ class Analyzer:
         )
         draft = await self.ctx.llm.complete_json(VERDICT_SYSTEM, user, VerdictDraft)
         return {"verdict": finalise_verdict(draft, results, inp.language, self.min_confidence)}
+
+    # --- investigation: the agent chooses extra checks when it is unsure ---
+
+    def _after_verdict(self, state: dict) -> str:
+        if not self.investigate_enabled or state.get("investigated"):
+            return "explain"
+        v = state["verdict"]
+        unconfident = v.label in ("unsure", "suspicious") or v.confidence < self.investigate_below
+        if unconfident and (self._inspectable_links(state) or self.retriever is not None):
+            return "investigate"
+        return "explain"
+
+    @staticmethod
+    def _after_investigation(state: dict) -> str:
+        inv = state.get("investigation")
+        return "decide_verdict" if inv is not None and inv.steps else "explain"
+
+    @staticmethod
+    def _inspectable_links(state: dict) -> list[str]:
+        """Links the agent may open: those in the message, or where a short link really leads.
+        Official sites, short links themselves and pages already opened are left out."""
+        candidates = list(state["input"].entities.urls)
+        for r in state.get("results", []):
+            if r.tool == expand_url.NAME and r.ok and r.data.get("final_url"):
+                candidates.append(r.data["final_url"])
+        opened = {inspect_link.normalise(r.input) for r in state.get("results", [])
+                  if r.tool == inspect_link.NAME}  # fmt: skip
+        out: list[str] = []
+        for url in candidates:
+            host = url_host(url) or ""
+            norm = inspect_link.normalise(url)
+            if (
+                host
+                and registrable_domain(host) not in URL_SHORTENERS
+                and not lookalike.is_trusted_domain(host)
+                and norm not in opened
+                and norm not in {inspect_link.normalise(u) for u in out}
+            ):
+                out.append(url)
+        return out[:3]
+
+    async def investigate(self, state: AgentState, config: RunnableConfig) -> AgentState:
+        inp, verdict, results = state["input"], state["verdict"], state["results"]
+        if (config.get("configurable") or {}).get("stream_explanation"):
+            get_stream_writer()({"started": "investigate"})
+        links = self._inspectable_links(state)
+        menu = []
+        if links:
+            menu.append("inspect_link, AVAILABLE LINKS:\n" + "\n".join(f"- {u}" for u in links))
+        if self.retriever is not None:
+            menu.append("search_knowledge_base")
+        user = (
+            f"Write `reason` in: {_LANGUAGE_NAMES[inp.language]}\n"
+            f"Maximum actions: {self.max_investigation_steps}\n\n"
+            "Available actions:\n" + "\n".join(menu) + "\n\n"
+            f"First verdict: {verdict.label} (confidence {verdict.confidence}). Red flags: "
+            f"{json.dumps([f.flag for f in verdict.red_flags], ensure_ascii=False)}\n\n"
+            "Checks done so far:\n"
+            + "\n".join(f"- {r.tool} ({r.input}): {r.summary}" for r in results)
+            + f"\n\n{wrap_untrusted(inp.text)}"
+        )
+        system = INVESTIGATE_SYSTEM.replace("{max_steps}", str(self.max_investigation_steps))
+        try:
+            async with asyncio.timeout(self.llm_timeout):
+                plan = await self.ctx.llm.complete_json(system, user, InvestigationPlan)
+        except Exception as exc:  # never fatal: the first verdict stands
+            logger.warning("investigation planning failed", extra={"error": repr(exc)})
+            return {"investigated": True}
+
+        allowed = {inspect_link.normalise(u): u for u in links}
+        calls: list[tuple[str, str]] = []
+        for step in plan.steps:
+            if len(calls) >= self.max_investigation_steps:
+                break
+            target = step.target.strip()
+            if step.action == "inspect_link":
+                url = allowed.pop(inspect_link.normalise(target), None)
+                if url is None:  # not a link from the menu (or already chosen): refused
+                    logger.info("investigation asked for an unlisted link")
+                    continue
+                calls.append((inspect_link.NAME, url))
+            elif step.action == "search_knowledge_base" and self.retriever is not None:
+                # The model wrote this from scammer text: keep it short and redacted.
+                query = redact(" ".join(target.split()[:20])).text[:200]
+                if query and (patterns.NAME, query) not in calls:
+                    calls.append((patterns.NAME, query))
+        new = await asyncio.gather(*(self._investigate_one(c) for c in calls))
+        investigation = Investigation(
+            reason=redact(plan.reason).text.strip()[:300],
+            steps=[c[0] for c in calls],
+            first_label=verdict.label,
+            first_confidence=verdict.confidence,
+        )
+        logger.info("investigated", extra={"steps": investigation.steps})
+        telemetry.annotate(investigated=investigation.steps)
+        return {
+            "investigated": True,
+            "investigation": investigation,
+            "results": [*results, *new],
+        }
+
+    async def _investigate_one(self, call: tuple[str, str]) -> ToolResult:
+        name, arg = call
+        async with telemetry.span(f"{name} (investigation)") as s:
+            try:
+                if name == inspect_link.NAME:
+                    async with asyncio.timeout(self.tool_timeout):
+                        result = await inspect_link.inspect_link(arg, self.ctx)
+                else:
+                    async with asyncio.timeout(self.tool_timeout):
+                        result = await patterns.search_scam_patterns(
+                            arg, self.retriever, k=self.rag_top_k, cutoffs=self.rag_cutoffs
+                        )
+                    result.input = f"follow-up search: {arg}"
+            except Exception as exc:
+                kind = "timed out" if isinstance(exc, TimeoutError) else "failed"
+                logger.warning(
+                    "investigation step failed", extra={"tool": name, "error": repr(exc)}
+                )
+                result = ToolResult(tool=name, input=arg, ok=False, summary=f"Check {kind}",
+                                    error=repr(exc))  # fmt: skip
+            s.ok = result.ok
+        return result
 
     async def explain(self, state: AgentState, config: RunnableConfig) -> AgentState:
         verdict = state["verdict"]

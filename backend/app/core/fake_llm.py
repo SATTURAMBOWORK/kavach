@@ -115,6 +115,9 @@ class FakeLLM:
             }
         if schema == "Explanation":
             return {"explanation": "This is an offline test answer. Kavach's AI is not in use."}
+        if schema == "InvestigationPlan":
+            # Offline: never contacts the links. Keeps load tests free of outside calls.
+            return {"reason": "Offline test mode: no extra checks.", "steps": []}
         if schema == "ScreenshotReading":
             return {
                 "visible_text": "Offline test: the screenshot was not read.",

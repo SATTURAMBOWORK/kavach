@@ -32,6 +32,8 @@ const en = {
   stepChecking: "Checking links, numbers and UPI IDs",
   stepAdvisories: "Comparing with official warnings",
   stepVerdict: "Deciding",
+  stepInvestigating: "Not sure yet, looking closer",
+  lookedCloser: "Kavach looked closer.",
   stillWorking: "Still working. The free AI service is busy, so this can take up to a minute.",
 
   stampScam: "SCAM",
@@ -129,6 +131,8 @@ const hi: Record<StringKey, string> = {
   stepChecking: "लिंक, नंबर और UPI ID की जांच",
   stepAdvisories: "सरकारी चेतावनियों से मिलान",
   stepVerdict: "फ़ैसला",
+  stepInvestigating: "अभी पक्का नहीं, और जांच हो रही है",
+  lookedCloser: "Kavach ने और गहराई से जांच की।",
   stillWorking: "अभी भी जांच चल रही है। मुफ़्त AI सेवा व्यस्त है, इसमें एक मिनट तक लग सकता है।",
 
   stampScam: "धोखा",
@@ -229,6 +233,7 @@ export const CHECK_NAMES: Record<string, Record<Lang, string>> = {
   check_upi_handle: { en: "UPI ID", hi: "UPI ID" },
   check_phone_number: { en: "Phone number", hi: "फ़ोन नंबर" },
   search_scam_patterns: { en: "Official warnings", hi: "सरकारी चेतावनियां" },
+  inspect_link: { en: "What the linked page asks for", hi: "लिंक वाला पेज क्या मांगता है" },
   read_screenshot: { en: "Reading the screenshot", hi: "स्क्रीनशॉट पढ़ना" },
   transcribe_audio: { en: "Listening to the recording", hi: "रिकॉर्डिंग सुनना" },
 };

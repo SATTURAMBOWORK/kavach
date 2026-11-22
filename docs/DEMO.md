@@ -55,6 +55,18 @@ Point out: it is still flagged. One reason is "The message tries to trick AI che
 the injected words. This is a rule in code, and if the model were fooled anyway, code would
 stop the verdict from being "looks safe".
 
+## 3b. Kavach looks closer when it isn't sure (30 s)
+
+```
+Your electricity bill is overdue. Pay now to avoid inconvenience: https://example.com/pay
+```
+
+Point out: the progress shows **"Not sure yet, looking closer"**. The first verdict wasn't
+confident, so the agent itself chose an extra check (here: opening the linked page as text to
+see whether it asks for passwords or OTPs) and then decided again. The result shows **"Kavach
+looked closer."** with its reason. Confident cases (steps 1 and 2) skip this. The links it may
+open are only those in the message, so a scam can't send it anywhere else.
+
 ## 4. A screenshot (45 s)
 
 **Add screenshot** → `evals/dataset/media/fake_payment.png`, note "A buyer sent me this" →

@@ -1,7 +1,9 @@
 """Hybrid retrieval: pgvector similarity + Postgres full-text search, merged with Reciprocal Rank
 Fusion (RRF). Vector search finds messages that *mean* the same thing (also across Hindi/English);
-keyword search catches exact phrases and names that embeddings can blur."""
+keyword search catches exact phrases and names that embeddings can blur. Optionally, a
+cross-encoder then re-scores the fused short list (see rerank.py)."""
 
+import logging
 import re
 from datetime import date
 
@@ -9,6 +11,9 @@ from pydantic import BaseModel
 
 from app.core.db import Database
 from app.rag.embeddings import Embedder
+from app.rag.rerank import Reranker
+
+logger = logging.getLogger(__name__)
 
 RRF_K = 60  # standard RRF constant; dampens the advantage of rank 1 over rank 2
 _TOKEN = re.compile(r"[a-z0-9ऀ-ॿ]+")  # Latin letters/digits and Devanagari
@@ -35,6 +40,8 @@ class Match(BaseModel):
     similarity: float  # cosine similarity between the query and this chunk
     keyword_hit: bool
     score: float  # fused RRF score
+    # Cross-encoder relevance (0-1) when a reranker is configured and answered; else None.
+    rerank_score: float | None = None
 
 
 def to_vector_literal(vec: list[float]) -> str:
@@ -63,10 +70,19 @@ _COLUMNS = "id, kind, title, section, content, source_url, publisher, published,
 
 
 class HybridRetriever:
-    def __init__(self, db: Database, embedder: Embedder, candidates: int = 20) -> None:
+    def __init__(
+        self,
+        db: Database,
+        embedder: Embedder,
+        candidates: int = 20,
+        reranker: Reranker | None = None,
+        rerank_pool: int = 8,
+    ) -> None:
         self.db = db
         self.embedder = embedder
         self.candidates = candidates
+        self.reranker = reranker
+        self.rerank_pool = rerank_pool  # fused candidates per kind that the reranker re-scores
 
     async def search(self, text: str, k: int = 3) -> list[Match]:
         """Top `k` advisories and top `k` examples. Searched separately so the (many) examples
@@ -75,10 +91,29 @@ class HybridRetriever:
         vec = to_vector_literal(qvec)
         tsq = build_tsquery(text)
         pool = await self.db.pool()
-        matches: list[Match] = []
-        for kind in ("advisory", "example"):
-            matches += await self._search_kind(pool, kind, vec, tsq, k)
-        return matches
+        keep = max(k, self.rerank_pool) if self.reranker else k
+        by_kind = {
+            kind: await self._search_kind(pool, kind, vec, tsq, keep)
+            for kind in ("advisory", "example")
+        }
+        if self.reranker:
+            by_kind = await self._rerank(text, by_kind)
+        return [m for kind in ("advisory", "example") for m in by_kind[kind][:k]]
+
+    async def _rerank(self, text: str, by_kind: dict[str, list[Match]]) -> dict[str, list[Match]]:
+        """One API call for both kinds. On failure the fused (RRF) order is kept."""
+        flat = [m for ms in by_kind.values() for m in ms]
+        try:
+            scores = await self.reranker.rerank(text, [passage_text(m) for m in flat])
+        except Exception as exc:
+            logger.warning("rerank failed, keeping fused order", extra={"error": repr(exc)})
+            return by_kind
+        for m, score in zip(flat, scores, strict=True):
+            m.rerank_score = round(score, 4)
+        return {
+            kind: sorted(ms, key=lambda m: m.rerank_score or 0.0, reverse=True)
+            for kind, ms in by_kind.items()
+        }
 
     async def _search_kind(self, pool, kind: str, vec: str, tsq: str | None, k: int) -> list[Match]:
         vector_rows = await pool.fetch(
@@ -124,3 +159,27 @@ class HybridRetriever:
             )
             for cid in top
         ]
+
+
+def passage_text(m: Match) -> str:
+    """What the reranker reads: the heading gives an advisory section its context."""
+    head = " — ".join(x for x in (m.title, m.section) if x)
+    return f"{head}\n{m.content}" if m.kind == "advisory" else m.content
+
+
+def build_retriever(settings, http, db: Database) -> "HybridRetriever":
+    """The retriever as configured: Jina embeddings, plus the Jina reranker unless disabled."""
+    from app.rag.embeddings import JinaEmbedder
+    from app.rag.rerank import JinaReranker
+
+    key = settings.jina_api_key.get_secret_value()
+    embedder = JinaEmbedder(
+        http, key, base_url=settings.embedding_base_url, model=settings.embedding_model,
+        dims=settings.embedding_dims,
+    )  # fmt: skip
+    reranker = (
+        JinaReranker(http, key, base_url=settings.embedding_base_url, model=settings.rerank_model)
+        if settings.rerank_enabled
+        else None
+    )
+    return HybridRetriever(db, embedder, reranker=reranker, rerank_pool=settings.rerank_pool)

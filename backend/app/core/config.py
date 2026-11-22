@@ -99,6 +99,12 @@ class Settings(BaseSettings):
     analyze_timeout: float = 90.0  # allows waiting out a rate limit
     max_text_chars: int = 5000
     min_confidence: float = 0.55  # below this, the verdict becomes "unsure"
+    # Investigation: when the first verdict is unsure/suspicious or below this confidence, the
+    # model may pick up to `max_investigation_steps` extra checks (open a link's page, search the
+    # advisories again), then the verdict is decided once more. Costs ~2 extra model calls.
+    investigate_enabled: bool = True
+    investigate_below_confidence: float = 0.7
+    max_investigation_steps: int = 2
 
     # Cache TTL for external lookups (domain age, redirects), in seconds.
     cache_ttl: int = 24 * 60 * 60
@@ -117,6 +123,25 @@ class Settings(BaseSettings):
     # are not enough (common words like "account" match almost everything).
     rag_min_similarity: float = 0.25
     rag_min_similarity_advisory: float = 0.20
+    # Re-ranking: a cross-encoder (Jina reranker, same free key) re-scores the fused short list.
+    # With it on, examples need rag_min_rerank_score, and advisories need both
+    # rag_min_rerank_score_advisory and rag_min_similarity. Calibrated with evals/retrieval.py.
+    rerank_enabled: bool = True
+    rerank_model: str = "jina-reranker-v2-base-multilingual"
+    rerank_pool: int = 8  # candidates per kind sent to the reranker
+    rag_min_rerank_score: float = 0.30
+    rag_min_rerank_score_advisory: float = 0.10
+
+    @property
+    def rag_cutoffs(self):
+        from app.tools.patterns import Cutoffs
+
+        return Cutoffs(
+            similarity=self.rag_min_similarity,
+            similarity_advisory=self.rag_min_similarity_advisory,
+            rerank=self.rag_min_rerank_score,
+            rerank_advisory=self.rag_min_rerank_score_advisory,
+        )
 
 
 @lru_cache

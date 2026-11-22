@@ -48,7 +48,9 @@ flowchart LR
 
     subgraph Agent["Analysis agent (LangGraph)"]
         direction LR
-        I[classify intent] --> P["plan checks<br/>(rules)"] --> T[run tools] --> K[search advisories] --> V["decide verdict<br/>+ code-enforced rules"] --> E[explain]
+        I[classify intent] --> P["plan checks<br/>(rules)"] --> T[run tools] --> K["search advisories<br/>(hybrid + rerank)"] --> V["decide verdict<br/>+ code-enforced rules"] --> E[explain]
+        V -->|not confident| X["investigate<br/>(agent picks checks)"]
+        X -->|new evidence, once| V
         I -->|already lost money| R[urgent steps]
     end
 
@@ -58,7 +60,8 @@ flowchart LR
     T --> EXT["RDAP, redirects,<br/>VirusTotal / URLhaus / Safe Browsing"]
     T --> PG[("Postgres + pgvector<br/>advisories, reports, cases")]
     K --> PG
-    K --> JINA[Jina embeddings]
+    K --> JINA["Jina embeddings<br/>+ reranker"]
+    X --> WEB["the linked page<br/>(text only)"]
     API --> RD[("Redis<br/>cache, rate limits, stats")]
     API -.->|optional| LF[Langfuse]
 ```
@@ -70,6 +73,8 @@ input ─► (screenshot: vision model reads it │ recording: Whisper transcrib
       ─► redact OTPs, card, account and Aadhaar numbers
       ─► extract links, phone numbers, UPI IDs, amounts, organisations
       ─► classify_intent ─► plan_checks ─► run_tools ─► search advisories ─► decide_verdict ─► explain
+                                                                      │  not confident ▲
+                                                                      └─► investigate ─┘ (once)
 ```
 
 | Check | What it finds |
@@ -82,7 +87,8 @@ input ─► (screenshot: vision model reads it │ recording: Whisper transcrib
 | `check_url_reputation` | VirusTotal, URLhaus and Google Safe Browsing (lookups only, never submits a link), plus user reports |
 | `check_phone_number` | Country and line type, offline (a foreign number posing as an Indian bank is called out), plus user reports |
 | `check_upi_handle` | Valid format, which app or bank, bait words in the name ("refund", "kyc", "rbi"), plus user reports |
-| `search_scam_patterns` | Hybrid search (pgvector + full-text) over official advisories and labelled examples |
+| `search_scam_patterns` | Hybrid search over official advisories and labelled examples: vector (pgvector) + keyword (full-text), fused with RRF, then re-ranked by a cross-encoder (Jina reranker) |
+| `inspect_link` | Only when the agent asks for it: opens the linked page as text and checks whether it asks for passwords/OTP/card numbers, claims a brand it isn't, pushes an .apk or posts to another site. Strips the link's query string first (it can identify the recipient), refuses private addresses, reads at most 400 KB |
 | `read_screenshot` / `transcribe_audio` | What the vision model saw, or the transcript, as citable evidence |
 
 Official advisories in the knowledge base: RBI BE(A)WARE (2022), I4C Cyber Crime Prevention
@@ -91,17 +97,23 @@ and two MHA/PIB releases (2023, 2025). See [data/advisories/](data/advisories/).
 
 ## Design decisions
 
-1. **The model never chooses the checks.** Tools are planned by rules from the extracted links,
-   numbers and UPI IDs. That is cheaper and predictable, and a scammer's text can't talk the
-   agent into skipping a check. Results can trigger follow-ups (a short link's destination gets
-   its own checks), with a hard cap of 8 tool calls.
+1. **Rules choose the first checks; the agent chooses what else to look at.** The first round is
+   planned by rules from the extracted links, numbers and UPI IDs: cheap, predictable, and a
+   scammer's text can't talk the agent out of a check. Results can trigger follow-ups (a short
+   link's destination gets its own checks), with a hard cap of 8 tool calls. When the first
+   verdict is "unsure", "suspicious" or under 70% confidence, the model decides itself whether
+   more evidence would help and picks up to 2 actions: open a link's page, or search the
+   advisories again with its own description of the suspected scam. Code bounds that choice:
+   only actions from a fixed menu, only links that are in the message, one round; then the
+   verdict is decided again under the same code rules. Confident cases (most of them) skip it,
+   so it only costs extra tokens where it can help.
 2. **Product rules are enforced in code, not only requested in the prompt.**
    - A red flag must cite a check that succeeded, or an advisory the search actually returned;
      anything else is dropped. A pressure-tactic quote must appear in the message.
    - A "scam" verdict with no surviving evidence, or with low confidence, becomes "unsure".
    - The reverse also holds. If a fact checked in code is present (an AI-directed instruction,
-     a lookalike of an official site, a blocklisted link, or a number or UPI ID reported by 3+
-     people), the verdict can't be "likely safe" or "unsure", even if the model wrote that.
+     a lookalike of an official site, a blocklisted link, a linked page whose title claims a
+     bank it isn't while asking for secrets, or a number or UPI ID reported by 3+ people), the verdict can't be "likely safe" or "unsure", even if the model wrote that.
      This is the backstop against prompt injection.
 3. **User content is untrusted and private.** It is redacted before it is logged, cached or sent
    to any model, wrapped in delimiters that the content can't close, and every prompt tells the
@@ -144,16 +156,35 @@ Measured with `python evals/run.py` on 60 labelled messages (36 scams, 5 suspici
 The agent's advantage is false alarms: a genuine bank OTP or delivery update called a scam costs
 the user's trust in every later warning. It pays for that with about 5.6 times the tokens.
 
+Retrieval, measured separately with `python evals/retrieval.py` on hand-labelled relevant
+advisory sections (no Groq tokens needed). Full results: [evals/RETRIEVAL.md](evals/RETRIEVAL.md).
+
+| Retrieval metric | Fused (RRF) only | + reranker |
+|---|---:|---:|
+| Shown advice that fits the scam (precision) | 56% | **73%** |
+| Top advice fits (hit@1) / MRR | 56% / 0.58 | **62% / 0.63** |
+| Genuine messages shown scam advice | 74% | **37%** |
+| Genuine messages shown a scam example | 68% | **32%** |
+| Scams shown no advice at all | **15%** | 26% |
+
+Advice reads like advice, not like a scam message, so the reranker scores even fitting sections
+low; that is why advice must pass both the reranker and the similarity cut-off. Jina's newer
+`jina-reranker-v3` was tried and ranked worse here than plain fusion.
+
 Load test (Phase 9; offline stand-in for the AI at 0.4 s per call, real Postgres and Redis):
 20 simultaneous users, 100% answered, analysis p50 3.1 s. At 60 users, 99% were answered, the
 excess waited for one of 8 analysis slots, and `/health` stayed under 60 ms.
 
 ## Limitations (honest)
 
-- **The eval numbers predate Phases 6 and 9.** Link/number/UPI reputation, the injection
+- **The eval numbers predate Phases 6 and 9 and the reranker/investigation step.** Link/number/UPI reputation, the injection
   backstop and the RBI and I4C advisories were added after the last full run, and a re-run needs
   about 250k tokens (more than one free day). The new advisories are broad: genuine bank SMS now
-  look similar to them, so the false-alarm rate must be re-measured.
+  look similar to them, so the false-alarm rate must be re-measured (the reranker halves how
+  often they are shown, see above). Investigation adds about 2 model calls to unconfident cases.
+- **Opening a link contacts the scammer's server** (from Kavach's server, never the user's
+  phone, and without the link's tracking parameters). Turn it off with
+  `INVESTIGATE_ENABLED=false`.
 - **"Suspicious" is almost never used.** Borderline messages come out as "scam" (still a
   warning), and one "wrong number, let's be friends" opener came out "likely safe".
 - **About 6% of advisory citations are loose:** an advisory about a different kind of scam.

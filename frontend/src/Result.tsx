@@ -94,6 +94,18 @@ export function Result({
         </p>
       </div>
 
+      {response.investigation && (
+        <p className="flex items-start gap-2 rounded-lg border-2 border-line bg-mist p-3">
+          <Icon name="search" className="mt-0.5 size-5 shrink-0" />
+          <span>
+            <span className="font-bold">{t("lookedCloser")}</span> {response.investigation.reason}{" "}
+            <span className="text-muted">
+              ({response.investigation.checks.map((c) => checkName(c, verdict.language)).join(", ")})
+            </span>
+          </span>
+        </p>
+      )}
+
       {explanation}
 
       <StepsList title={t("whatToDo")} steps={verdict.what_to_do} />
@@ -182,7 +194,9 @@ const PROGRESS: { step: Step; key: StringKey; doneAt: Step[] }[] = [
   { step: "reading", key: "stepReading", doneAt: ["checking", "checked", "advisories", "verdict"] },
   { step: "checking", key: "stepChecking", doneAt: ["checked", "advisories", "verdict"] },
   { step: "advisories", key: "stepAdvisories", doneAt: ["advisories", "verdict"] },
-  { step: "verdict", key: "stepVerdict", doneAt: [] },
+  { step: "verdict", key: "stepVerdict", doneAt: ["investigating"] },
+  // Only shown when it happens: the first verdict wasn't confident, so Kavach looks closer.
+  { step: "investigating", key: "stepInvestigating", doneAt: [] },
 ];
 
 function Progress({ analysis }: { analysis: Analysis }) {
@@ -193,7 +207,11 @@ function Progress({ analysis }: { analysis: Analysis }) {
     return () => clearTimeout(timer);
   }, []);
 
-  const items = PROGRESS.filter((p) => p.step !== "reading" || analysis.hasFile);
+  const items = PROGRESS.filter(
+    (p) =>
+      (p.step !== "reading" || analysis.hasFile) &&
+      (p.step !== "investigating" || analysis.steps.includes("investigating")),
+  );
   const done = (p: (typeof items)[number]) => p.doneAt.some((s) => analysis.steps.includes(s));
   const active = items.find((p) => !done(p));
 

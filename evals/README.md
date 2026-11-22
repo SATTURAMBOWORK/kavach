@@ -12,6 +12,17 @@ python ../evals/run.py --report ../evals/RESULTS.md
 
 Latest results: [RESULTS.md](RESULTS.md).
 
+Retrieval on its own (does the knowledge base return the right advice, and stay quiet on genuine
+messages?), fused order vs. reranked, with no Groq tokens:
+
+```bash
+python ../evals/retrieval.py --report ../evals/RETRIEVAL.md   # --sweep tries other cut-offs
+```
+
+Relevance labels are in [`dataset/retrieval.jsonl`](dataset/retrieval.jsonl): for each scam
+message, the advisory sections (`<file stem>#<section>`) that really fit it. Kavach's own
+judgement, worth reviewing like the other labels. Results: [RETRIEVAL.md](RETRIEVAL.md).
+
 ## What it measures
 
 | Metric | Meaning |

@@ -25,9 +25,11 @@ export type AnalyzeResponse = {
   verdict: Verdict;
   explanation: string;
   checks: Check[];
+  // Present when the first verdict wasn't confident and Kavach chose extra checks itself.
+  investigation?: { reason: string; checks: string[]; first_label: Label } | null;
 };
 
-export type Step = "reading" | "checking" | "checked" | "advisories" | "verdict";
+export type Step = "reading" | "checking" | "checked" | "advisories" | "verdict" | "investigating";
 
 export class ApiError extends Error {
   constructor(

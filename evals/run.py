@@ -40,7 +40,7 @@ from app.core.stt import WhisperTranscriber  # noqa: E402
 from app.rag.documents import load_all  # noqa: E402
 from app.rag.embeddings import JinaEmbedder  # noqa: E402
 from app.rag.ingest import ingest  # noqa: E402
-from app.rag.retrieve import HybridRetriever  # noqa: E402
+from app.rag.retrieve import build_retriever  # noqa: E402
 from app.tools.base import ToolContext  # noqa: E402
 from evals.metrics import FLAGGED, summarise  # noqa: E402
 from evals.systems import AgentSystem, BaselineSystem, System, judge  # noqa: E402
@@ -341,7 +341,7 @@ async def main() -> int:
                     file=sys.stderr,
                 )
                 return 2
-            retriever = HybridRetriever(db, embedder)
+            retriever = build_retriever(s, http, db)
 
         analyzer = Analyzer(
             ToolContext(http=http, cache=Cache(None), llm=llm, cache_ttl=s.cache_ttl),
@@ -352,8 +352,10 @@ async def main() -> int:
             min_confidence=s.min_confidence,
             retriever=retriever,
             rag_top_k=s.rag_top_k,
-            rag_min_similarity=s.rag_min_similarity,
-            rag_min_similarity_advisory=s.rag_min_similarity_advisory,
+            rag_cutoffs=s.rag_cutoffs,
+            investigate=s.investigate_enabled,
+            investigate_below=s.investigate_below_confidence,
+            max_investigation_steps=s.max_investigation_steps,
         )
         # Same media readers as the API (see app.main).
         vision_llm = OpenAICompatibleLLM(

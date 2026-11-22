@@ -20,8 +20,7 @@ from app.core.logging import configure_logging
 from app.core.ratelimit import RateLimiter
 from app.core.stt import WhisperTranscriber
 from app.core.telemetry import LangfuseExporter, Stats, Telemetry, TelemetryMiddleware
-from app.rag.embeddings import JinaEmbedder
-from app.rag.retrieve import HybridRetriever
+from app.rag.retrieve import build_retriever
 from app.recovery.service import RecoveryService
 from app.recovery.store import RecoveryStore
 from app.reports.store import ReportStore
@@ -108,14 +107,7 @@ async def lifespan(app: FastAPI):
         )
         retriever = None
         if settings.jina_api_key and not settings.llm_fake:
-            embedder = JinaEmbedder(
-                http,
-                settings.jina_api_key.get_secret_value(),
-                base_url=settings.embedding_base_url,
-                model=settings.embedding_model,
-                dims=settings.embedding_dims,
-            )
-            retriever = HybridRetriever(app.state.db, embedder)
+            retriever = build_retriever(settings, http, app.state.db)
         else:
             logger.warning("JINA_API_KEY not set: knowledge base search is disabled")
         app.state.analyzer = Analyzer(
@@ -126,8 +118,10 @@ async def lifespan(app: FastAPI):
             min_confidence=settings.min_confidence,
             retriever=retriever,
             rag_top_k=settings.rag_top_k,
-            rag_min_similarity=settings.rag_min_similarity,
-            rag_min_similarity_advisory=settings.rag_min_similarity_advisory,
+            rag_cutoffs=settings.rag_cutoffs,
+            investigate=settings.investigate_enabled,
+            investigate_below=settings.investigate_below_confidence,
+            max_investigation_steps=settings.max_investigation_steps,
         )
     else:
         logger.warning("GROQ_API_KEY not set: /analyze is disabled")

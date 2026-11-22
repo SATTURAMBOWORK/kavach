@@ -41,9 +41,18 @@ class CheckSummary(BaseModel):
     summary: str
 
 
+class InvestigationSummary(BaseModel):
+    """Shown when Kavach looked closer because its first verdict wasn't confident."""
+
+    reason: str  # one sentence, in the user's language
+    checks: list[str]  # tool names run during the investigation
+    first_label: Label
+
+
 class AnalyzeResponse(BaseModel):
     case_id: UUID
     intent: Intent
     verdict: Verdict
     explanation: str
     checks: list[CheckSummary]
+    investigation: InvestigationSummary | None = None
