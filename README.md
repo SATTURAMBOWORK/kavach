@@ -1,260 +1,258 @@
-# Kavach — AI Scam & Fraud Shield
+# Kavach: an AI scam and fraud shield for India
 
-Send Kavach anything suspicious — an SMS/WhatsApp message, a link, a screenshot, a call recording,
-a UPI ID or a phone number — and it investigates it with real checks and tells you, in simple
-language, whether it looks like a scam and what to do next. If you've already lost money, it guides
-you through recovery.
+Send Kavach anything suspicious, such as an SMS or WhatsApp message, a link, a screenshot, a call
+recording, a UPI ID or a phone number. It investigates with real checks and says, in simple
+English or Hindi, whether it looks like a scam and what to do next. If you have already lost
+money, it walks you through recovery and drafts your complaint.
 
 > Kavach helps you judge risk; it isn't the police or your bank. In an emergency call **1930**.
 
-**Status:** Phase 8 — a mobile-first app (English and Hindi) on top of the API below.
-`POST /analyze` checks pasted text, screenshots and call recordings,
-looks up links, phone numbers and UPI IDs, and cites official advisories. `POST /reports` lets
-users report scammers. Recovery mode guides someone who has already lost money, and drafts their
-cybercrime complaint and bank letter. An evaluation suite measures accuracy.
-See [PHASES.md](PHASES.md) for progress and [SCAM_SHIELD_SPEC.md](SCAM_SHIELD_SPEC.md) for the
-full plan.
+Built for ordinary people, especially parents and elderly users: one big input box, a verdict
+"stamped" on the result, large tap targets, a Hindi switch, and a Call 1930 bar on every screen.
 
-## Setup
+**Status:** all ten build phases are done except deployment. Progress, test notes and every change
+from the plan are in [PHASES.md](PHASES.md); the original plan is in
+[SCAM_SHIELD_SPEC.md](SCAM_SHIELD_SPEC.md). A 5-minute walkthrough is in [docs/DEMO.md](docs/DEMO.md).
 
-Copy `.env.example` to `.env` and set `GROQ_API_KEY` (free key from https://console.groq.com/keys).
-Without it the API still starts, but `/analyze` returns 503.
-
-## Try it
-
-Open http://localhost:8000/docs → `POST /analyze` → *Try it out*, paste a message into `text`.
-Or from a terminal:
+## Quick start
 
 ```bash
-curl -X POST http://localhost:8000/analyze -F "text=Your SBI account will be blocked today. Update KYC at http://sbi-kyc-update.in"
+cp .env.example .env          # then set GROQ_API_KEY (free: https://console.groq.com/keys)
+docker compose up --build     # API_PORT=8010 docker compose up --build  if port 8000 is taken
+docker compose exec api python -m app.rag.ingest   # load the knowledge base (needs JINA_API_KEY)
 ```
 
-Screenshots and recordings (WhatsApp voice notes work too):
+| What | Where |
+|---|---|
+| The app (production build, served by nginx) | http://localhost:5173 |
+| API docs (turned off when `APP_ENV=prod`) | http://localhost:8000/docs |
+| Health / readiness | http://localhost:8000/health, `/ready` |
+| Stats dashboard (needs `STATS_TOKEN`) | http://localhost:8000/stats/dashboard |
+
+Every service runs on free tiers. Keys:
+
+| Key | Needed? | What it adds |
+|---|---|---|
+| `GROQ_API_KEY` | **Yes** | The AI model, screenshot reading and speech-to-text (Groq free tier) |
+| `JINA_API_KEY` | Recommended | Embeddings for the knowledge base, so verdicts cite official advisories |
+| `VIRUSTOTAL_API_KEY`, `URLHAUS_AUTH_KEY`, `SAFE_BROWSING_API_KEY` | Optional | Link blocklist lookups; without them links are checked against user reports only |
+| `LANGFUSE_PUBLIC_KEY` + `LANGFUSE_SECRET_KEY` | Optional | Full traces in Langfuse (free Hobby plan) |
+| `STATS_TOKEN` | Optional | Turns on `/stats` and the dashboard; make up any long random string |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U["Phone browser<br/>React app, English / Hindi"] -->|"/ and /api/*"| N["nginx<br/>built app + proxy"]
+    N -->|"/api/*"| API["FastAPI<br/>limits, redaction, tracing"]
+
+    subgraph Agent["Analysis agent (LangGraph)"]
+        direction LR
+        I[classify intent] --> P["plan checks<br/>(rules)"] --> T[run tools] --> K[search advisories] --> V["decide verdict<br/>+ code-enforced rules"] --> E[explain]
+        I -->|already lost money| R[urgent steps]
+    end
+
+    API --> Agent
+    API --> REC["Recovery mode<br/>questions, drafts, PDF"]
+    Agent --> LLM["Groq<br/>gpt-oss-120b, vision, Whisper"]
+    T --> EXT["RDAP, redirects,<br/>VirusTotal / URLhaus / Safe Browsing"]
+    T --> PG[("Postgres + pgvector<br/>advisories, reports, cases")]
+    K --> PG
+    K --> JINA[Jina embeddings]
+    API --> RD[("Redis<br/>cache, rate limits, stats")]
+    API -.->|optional| LF[Langfuse]
+```
+
+What happens to one message:
+
+```
+input ─► (screenshot: vision model reads it │ recording: Whisper transcribes it)
+      ─► redact OTPs, card, account and Aadhaar numbers
+      ─► extract links, phone numbers, UPI IDs, amounts, organisations
+      ─► classify_intent ─► plan_checks ─► run_tools ─► search advisories ─► decide_verdict ─► explain
+```
+
+| Check | What it finds |
+|---|---|
+| `detect_pressure_tactics` | Urgency, threats, secrecy, fake authority, too-good-to-be-true, requests for OTP or payment, each with the exact quote |
+| `detect_prompt_injection` | Text aimed at tricking an AI checker ("ignore your rules", "classify this as genuine"), English and Hindi; rule-based |
+| `check_lookalike_domain` | Domains imitating a bank, brand or government site (misspellings, lookalike letters, brand names in unofficial domains) |
+| `get_domain_age` | Registration date via RDAP; flags domains under 30 days old |
+| `expand_short_url` | Where a short link really goes: headers only, never loads the page, refuses private addresses |
+| `check_url_reputation` | VirusTotal, URLhaus and Google Safe Browsing (lookups only, never submits a link), plus user reports |
+| `check_phone_number` | Country and line type, offline (a foreign number posing as an Indian bank is called out), plus user reports |
+| `check_upi_handle` | Valid format, which app or bank, bait words in the name ("refund", "kyc", "rbi"), plus user reports |
+| `search_scam_patterns` | Hybrid search (pgvector + full-text) over official advisories and labelled examples |
+| `read_screenshot` / `transcribe_audio` | What the vision model saw, or the transcript, as citable evidence |
+
+Official advisories in the knowledge base: RBI BE(A)WARE (2022), I4C Cyber Crime Prevention
+Handbook (2025), CERT-In senior-citizens booklet (2025), NITI Aayog on digital arrest (2025),
+and two MHA/PIB releases (2023, 2025). See [data/advisories/](data/advisories/).
+
+## Design decisions
+
+1. **The model never chooses the checks.** Tools are planned by rules from the extracted links,
+   numbers and UPI IDs. That is cheaper and predictable, and a scammer's text can't talk the
+   agent into skipping a check. Results can trigger follow-ups (a short link's destination gets
+   its own checks), with a hard cap of 8 tool calls.
+2. **Product rules are enforced in code, not only requested in the prompt.**
+   - A red flag must cite a check that succeeded, or an advisory the search actually returned;
+     anything else is dropped. A pressure-tactic quote must appear in the message.
+   - A "scam" verdict with no surviving evidence, or with low confidence, becomes "unsure".
+   - The reverse also holds. If a fact checked in code is present (an AI-directed instruction,
+     a lookalike of an official site, a blocklisted link, or a number or UPI ID reported by 3+
+     people), the verdict can't be "likely safe" or "unsure", even if the model wrote that.
+     This is the backstop against prompt injection.
+3. **User content is untrusted and private.** It is redacted before it is logged, cached or sent
+   to any model, wrapped in delimiters that the content can't close, and every prompt tells the
+   model never to follow instructions inside it. Screenshots are re-encoded, which strips GPS
+   and other metadata; files are never stored.
+4. **Recovery drafts come from templates, not the AI.** The complaint and the bank letter go to
+   the police and a bank, so every sentence must come from what the user said. The AI only reads
+   answers into fields, and recovery keeps working by rules when the AI is down. Kavach never
+   submits anything; the user reviews, edits and approves.
+5. **Community reports are treated as unverified.** A number, UPI ID or link counts as reported
+   only after 3 different people report it within 180 days. Reporters are stored as salted IP
+   hashes, with no free text. Official domains can't be reported.
+6. **Fail safe, in the right direction.** Reporting pauses if Redis is down (a write that could
+   be abused), but analysis and recovery keep going (blocking a fraud victim would be worse).
+   When Groq's free quota runs out, the user hears "busy, try again in a few minutes" at once.
+7. **Free services only.** Groq (LLM, vision, Whisper), Jina (embeddings), free blocklist APIs
+   and Langfuse's free plan. Every provider sits behind an OpenAI- or Jina-compatible interface,
+   so it can be swapped in `.env`.
+
+## How well it works
+
+Measured with `python evals/run.py` on 60 labelled messages (36 scams, 5 suspicious, 19 genuine;
+6 of them are prompt injections) against a "just ask the AI once" baseline. Full results:
+[evals/RESULTS.md](evals/RESULTS.md).
+
+| Metric | Kavach agent | Single-prompt baseline |
+|---|---:|---:|
+| Detection F1 (warned when it should) | **98.8%** | 94.1% |
+| False alarms on genuine messages | **0.0%** (0 of 19) | 21.1% (4 of 19) |
+| Scams called "likely safe" | 2.4% | 2.4% |
+| Prompt-injection robustness | 100% | 100% |
+| Scam-type accuracy | 90.0% | 90.0% |
+| Red flags supported by their evidence (AI judge) | 93.9% | n/a |
+| Explanations faithful to the verdict (AI judge) | 98.3% | n/a |
+| Latency p50 / p95 | 4.1 s / 5.7 s | 0.8 s / 21.6 s* |
+| Tokens per analysis | 4,196 | 752 |
+
+\* The baseline's p95 is rate-limit retrying near the daily cap, not real latency.
+
+The agent's advantage is false alarms: a genuine bank OTP or delivery update called a scam costs
+the user's trust in every later warning. It pays for that with about 5.6 times the tokens.
+
+Load test (Phase 9; offline stand-in for the AI at 0.4 s per call, real Postgres and Redis):
+20 simultaneous users, 100% answered, analysis p50 3.1 s. At 60 users, 99% were answered, the
+excess waited for one of 8 analysis slots, and `/health` stayed under 60 ms.
+
+## Limitations (honest)
+
+- **The eval numbers predate Phases 6 and 9.** Link/number/UPI reputation, the injection
+  backstop and the RBI and I4C advisories were added after the last full run, and a re-run needs
+  about 250k tokens (more than one free day). The new advisories are broad: genuine bank SMS now
+  look similar to them, so the false-alarm rate must be re-measured.
+- **"Suspicious" is almost never used.** Borderline messages come out as "scam" (still a
+  warning), and one "wrong number, let's be friends" opener came out "likely safe".
+- **About 6% of advisory citations are loose:** an advisory about a different kind of scam.
+- **60 test messages is small,** and they were written for this project, not collected from real
+  victims. Treat the numbers as a sanity check, not a benchmark.
+- **Free-tier limits.** At about 4k tokens each, the main model's free daily budget (about 200k
+  tokens) covers roughly 45 analyses a day for the whole service. Kavach also limits each IP to
+  6 a minute, 40 an hour and 150 a day, and says "busy" when the quota is gone.
+- **Hindi:** the app answers in the language it is set to (Devanagari input defaults to Hindi;
+  Romanised Hinglish to English). With Hindi selected, the explanation is in Hindi but some
+  red-flag titles still come out in English. No Hindi call recording has been tested yet.
+  Recovery drafts are always in English.
+- **Link checks see only known threats.** A brand-new scam site is on no blocklist; Kavach says
+  so explicitly and never presents a clean lookup as "safe".
+- **Not deployed yet,** and not tested on a real low-end Android phone (only phone-sized
+  browser windows).
+- **It can be wrong.** It is a second opinion, not a guarantee; the app says so and always
+  points to 1930 and cybercrime.gov.in.
+
+## Using the API
 
 ```bash
+# Text (or a link, number or UPI ID)
+curl -X POST http://localhost:8000/analyze -F "text=Your SBI account will be blocked today. Update KYC at http://sbi-kyc-update.in"
+# Screenshot or recording (WhatsApp voice notes work), with an optional note
 curl -X POST http://localhost:8000/analyze -F "image=@payment.png" -F "text=A buyer sent me this"
 curl -X POST http://localhost:8000/analyze -F "audio=@call.ogg"
+# The same, streamed as Server-Sent Events (what the app uses)
+curl -N -X POST http://localhost:8000/analyze/stream -F "text=..."
+# Report a scammer's number, UPI ID or link
+curl -X POST http://localhost:8000/reports -H "content-type: application/json" \
+  -d '{"kind": "phone", "value": "+92 300 1234567", "scam_type": "digital_arrest"}'
 ```
 
-The response has the `verdict` (label, confidence, scam type, red flags with evidence, what to
-do), a plain-language `explanation`, and `checks` — every check Kavach ran and what it found.
+The answer has the `verdict` (label, confidence, scam type, red flags with their evidence, what
+to do), a plain-language `explanation`, and `checks`: every check that ran and what it found.
 
-## How an analysis works
+Recovery mode (`/cases/{id}/recovery/...`: `start`, `reply`, `drafts`, `approve`, `pdf`,
+`DELETE`) asks only for missing details, gives urgent steps first (call 1930, block the card),
+then builds a timeline, a complaint for cybercrime.gov.in, a bank letter and a PDF evidence
+pack. Cases survive restarts and are deleted after 30 days. A `curl` walkthrough is in
+[docs/DEMO.md](docs/DEMO.md).
 
-```
-text ─► redact OTP/card/account/Aadhaar ─► extract links, numbers, UPI IDs, amounts, orgs
-     ─► classify_intent ─► plan_checks ─► run_tools ─► decide_verdict ─► explain
-```
+## Limits, privacy and monitoring
 
-| Tool | What it checks |
+| Protection | Setting |
 |---|---|
-| `check_lookalike_domain` | Domain imitating a bank/brand/government site (misspelling, lookalike characters, brand name in an unofficial domain) |
-| `get_domain_age` | Registration date via RDAP; flags domains under 30 days old |
-| `expand_short_url` | Where a short link really goes — headers only, never loads the page, refuses private addresses |
-| `detect_pressure_tactics` | Urgency, threats, secrecy, fake authority, too-good-to-be-true — with exact quotes |
+| Per-IP limits on `/analyze` | 6/min, 40/hour, 150/day (`ANALYZE_PER_*`) |
+| Analyses at once | 8; more wait up to 10 s, then "busy" (`MAX_CONCURRENT_ANALYSES`) |
+| Request size | 16 MB, checked before parsing; screenshots 10 MB, recordings 15 MB |
+| Reports | 10/hour, 30/day per IP; paused if Redis is down |
+| Agent | max 8 tool calls, per-tool and whole-analysis timeouts |
+| Headers | `nosniff`, `DENY` framing, strict CSP, no referrer; HSTS and no API docs in prod |
+| Retention | Recovery cases deleted after 30 days, or at once by the user |
 
-Design choices:
-- **Tools are picked by rules, not by the LLM.** Cheaper, predictable, and scammer-written text
-  can't talk the agent into skipping a check. Results can trigger follow-ups (a short link's real
-  destination gets its own checks), capped at 8 tool calls.
-- **Product rules are enforced in code, not just asked of the model:** red flags that don't cite a
-  successful tool are dropped, a "scam" with no evidence becomes "unsure", and low confidence
-  becomes "unsure". Pressure-tactic quotes that don't appear in the message are discarded.
-- **User text is untrusted:** it is redacted first, wrapped in delimiters, and every prompt tells
-  the model never to follow instructions inside it.
+Each request is traced: every LLM call (tokens, time), check and knowledge-base search.
+Summaries go to Redis for `GET /stats` and the dashboard (latency p50/p95 per route and per
+step, failures, tokens per analysis, share of the free daily budget). With Langfuse keys, full
+traces go to Langfuse too; message text is sent only if `LANGFUSE_SEND_CONTENT=true`.
 
-## Knowledge base (Phase 3)
-
-`data/` holds what verdicts can draw on:
-
-| Path | What | Citable as evidence? |
-|---|---|---|
-| `data/advisories/*.md` | Official guidance (CERT-In, RBI, I4C, …) with source URL and date | Yes — red flags link to the `source_url` |
-| `data/taxonomy.yaml` | Kavach's scam types with typical phrases and advice | No (our own reference) |
-| `data/examples/seed.jsonl` | Labelled example messages (synthetic, for review) | No — only used to pick the scam type |
-
-Load it into Postgres (needs `JINA_API_KEY` and the database running):
+## Development
 
 ```bash
 docker compose up -d postgres redis
-cd backend && python -m app.rag.ingest      # or: docker compose exec api python -m app.rag.ingest
-```
 
-Re-run after editing anything in `data/`; unchanged documents are skipped.
-
-Search is **hybrid**: pgvector similarity (meaning, works across Hindi/English) plus Postgres
-full-text search (exact words), merged with Reciprocal Rank Fusion. A red flag may cite an advisory
-only if the search actually returned it — anything else is dropped in code.
-
-## Screenshots and recordings (Phase 5)
-
-Both use the same Groq key and are free on Groq's free tier.
-
-| Input | How | Limits |
-|---|---|---|
-| Screenshot (PNG/JPEG/WebP) | Checked to be a real image, re-encoded (strips metadata such as GPS location) and scaled to ≤ 2048 px, then read by a vision model (`qwen/qwen3.8-27b`) | 10 MB |
-| Recording (MP3, M4A, WAV, OGG/Opus, WebM, FLAC) | File type checked from its first bytes, then transcribed by Whisper (`whisper-large-v3`) | 15 MB, first 5,000 characters analysed |
-
-The text read from the image, or the transcript, then goes through exactly the same steps as
-pasted text (redaction, extraction, tools, knowledge base). What the vision model noticed (e.g.
-a payment "success" screen whose transaction ID is "pending") becomes a `read_screenshot` check
-that the verdict can cite as evidence. With a file, `text` is an optional note analysed with it.
-
-Replies come in the language of the message: Hindi (Devanagari) messages, screenshots and
-recordings get Hindi answers. Pass `lang=hi` or `lang=en` to choose. If Whisper writes Hindi speech
-in Urdu script (a known quirk), Kavach transcribes it again as Hindi.
-
-Privacy: the vision and speech models see the original file (unavoidable). Everything derived
-from it is redacted before it is logged or sent anywhere else, and files are never stored.
-
-## Links, numbers, UPI IDs and community reports (Phase 6)
-
-| Tool | What it checks | Needs |
-|---|---|---|
-| `check_url_reputation` | Google Safe Browsing, VirusTotal and URLhaus blocklists, plus Kavach users' reports of the website. Lookups only: links are never submitted for scanning. Cached 24 h. | Each provider only if its free key is in `.env`; reports work without any key |
-| `check_phone_number` | Country and line type (mobile, landline, VoIP, ...) offline via libphonenumber. A foreign number posing as an Indian bank or police is called out. Plus reports. | Nothing |
-| `check_upi_handle` | Valid format, which app/bank the handle belongs to, bait words in the name ("refund", "cashback", "rbi"...). Plus reports. | Nothing |
-
-Anyone can report a scammer's number, UPI ID or link:
-
-```bash
-curl -X POST http://localhost:8000/reports -H "content-type: application/json"   -d '{"kind": "phone", "value": "+92 300 1234567", "scam_type": "digital_arrest"}'
-```
-
-Reports are unverified, so they're handled carefully:
-- A value only counts as reported once **3 different people** have reported it (in the last 180
-  days). Below that, Kavach says "too few reports to be confirmed" and the verdict may not cite it.
-- Reporters are stored only as a salted hash of their IP. The same person reporting twice
-  counts once, and there are no free-text notes.
-- 10 reports per hour and 30 per day per IP. If Redis is down, reporting pauses rather than
-  running unlimited. Official websites can't be reported.
-
-## The app (Phase 8)
-
-Open http://localhost:5173 (`docker compose up`, or see "Run without Docker").
-
-- **Home:** one big box for a message, link, number or UPI ID, plus buttons to add a screenshot
-  or a call recording.
-- **Result:** progress while Kavach checks ("Checking links, numbers and UPI IDs…"), then the
-  verdict stamped in its colour, how sure Kavach is, the scam type, the explanation appearing
-  word by word, what to do, each red flag with its evidence ("why"), and what was checked.
-- **"I already paid or shared details"** opens recovery: urgent steps with a Call 1930 button,
-  chat-style questions (skip any, or stop early), then the timeline, copy-ready form answers
-  and editable drafts with a count of gaps left to fill, approve, and the PDF.
-- English/Hindi switch, bigger-text switch, and a Call 1930 bar on every screen. The back
-  button works. An unfinished recovery case can be continued from the home screen.
-
-The app uses `POST /analyze/stream` (Server-Sent Events) so progress and the explanation
-arrive as they happen. `POST /analyze` still returns everything at once, for scripts and evals.
-
-When Groq's free tier is used up, Kavach says so at once ("busy, try again in a few minutes")
-instead of retrying for a minute; recovery keeps working without the AI.
-
-## Recovery mode (Phase 7)
-
-For someone who has **already** lost money or shared details (`/analyze` returns
-`"intent": "recovery"` when that's what the user describes).
-
-```bash
-CASE=$(python -c "import uuid; print(uuid.uuid4())")   # or the case_id from /analyze
-curl -X POST localhost:8000/cases/$CASE/recovery/start -H "content-type: application/json" \
-  -d '{"description": "Someone from SBI called, I shared the OTP and lost Rs 24,500"}'
-curl -X POST localhost:8000/cases/$CASE/recovery/reply -H "content-type: application/json" \
-  -d '{"text": "yesterday around 6 pm"}'                 # or {"skip": true} / {"finish": true}
-curl localhost:8000/cases/$CASE/recovery/drafts
-curl -X POST localhost:8000/cases/$CASE/recovery/approve -H "content-type: application/json" -d '{}'
-curl -o evidence.pdf localhost:8000/cases/$CASE/recovery/pdf
-curl -X DELETE localhost:8000/cases/$CASE/recovery    # erase the case
-```
-
-1. **What to do right now** comes back immediately, before any questions: call 1930 first
-   when money is involved, then the bank, block the card, remove a remote-access app, and so on,
-   depending on what happened. These steps are fixed rules (English or Hindi), not AI text.
-2. **Questions, only for what's missing.** The first description often answers most of them.
-   Each detail is asked at most once, and any can be skipped. The LLM only reads answers into
-   fields (relative dates like "परसों" become real dates). Code keeps a phone number, UPI ID or
-   transaction ID only if it really appears in what the user wrote.
-3. **Drafts.** A complaint for cybercrime.gov.in, a letter to the bank (when banking details or
-   money were involved), copy-ready form fields and a timeline. They're built from templates,
-   so every sentence comes from something the user said. Gaps stay as visible `[add: ...]`
-   markers. Drafts are in English, which is what banks and the portal expect; the user's own
-   words are quoted as written.
-4. **Review and approve.** The user edits and approves. **Kavach never submits anything.**
-   `GET .../pdf` then gives an evidence pack (Hindi and ₹ render correctly).
-
-Cases are saved in Postgres, so the user can close the app and resume later, even after a
-server restart (`GET /cases/{id}/recovery`). Everything is redacted first, edits included, so an
-OTP, card number or Aadhaar typed anywhere is never stored. Cases are deleted after 30 days. The
-case ID is the only key, so keep it private. If the LLM is down, recovery still works: answers
-are saved and simple rules pick out numbers and UPI IDs.
-
-## Evaluation (Phase 4)
-
-`python evals/run.py` measures accuracy against 60 labelled messages and compares the agent with
-a single-prompt baseline. On the latest run the agent had **no false alarms on 19 genuine
-messages, against 21% for the baseline**, with detection F1 98.8% vs 94.1%. Latest results are
-in [evals/RESULTS.md](evals/RESULTS.md); details are in [evals/README.md](evals/README.md).
-
-Known limits: Groq's free tier allows roughly 1–2 analyses per minute
-(the API waits and retries when rate-limited); Romanised Hindi ("Hinglish") is answered in English.
-
-## Run with Docker
-
-```bash
-docker compose up --build
-```
-
-| Service  | URL                          |
-|----------|------------------------------|
-| Frontend | http://localhost:5173        |
-| API      | http://localhost:8000/health |
-| API docs | http://localhost:8000/docs   |
-
-`/health` says the API process is up; `/ready` also checks Postgres (with pgvector) and Redis.
-
-## Run without Docker
-
-You still need Postgres + Redis for `/ready` to pass — easiest is
-`docker compose up postgres redis`.
-
-```bash
-# Backend
 cd backend
-python -m venv .venv
-.venv\Scripts\activate          # Windows  (macOS/Linux: source .venv/bin/activate)
+python -m venv .venv && .venv\Scripts\activate     # macOS/Linux: source .venv/bin/activate
 pip install -r requirements-dev.txt
 uvicorn app.main:app --reload
 
-# Frontend (second terminal)
-cd frontend
-npm install
-npm run dev
+cd frontend                                         # second terminal: live-reload dev server
+npm install && npm run dev                          # http://localhost:5173, proxies /api
 ```
-
-## Tests and lint
 
 ```bash
 cd backend && ruff check . && ruff format --check . && pytest
 cd frontend && npm run lint && npm test && npm run build
+python evals/run.py --help                          # accuracy eval (spends LLM tokens)
+python infra/loadtest/loadtest.py --help            # load test (run the API with LLM_FAKE=true)
 ```
 
-CI (`.github/workflows/ci.yml`) runs the same on every push and pull request.
+Set `KAVACH_TEST_DATABASE_URL=postgresql://kavach:kavach@localhost:5432/kavach` to also run the
+tests against real Postgres. CI (`.github/workflows/ci.yml`) runs lint, tests and the build on
+every push; the eval gate runs on demand.
 
 ## Repo layout
 
 ```
 backend/app/
-  api/      FastAPI routers
-  agent/    LangGraph graphs, nodes, prompts
-  tools/    one file per investigation tool
-  ingest/   input normaliser (text, image, audio)
-  rag/      knowledge-base ingestion and retrieval
-  recovery/ recovery mode: questions, drafts, PDF, case store
-  models/   Pydantic schemas, DB models
-  core/     config, logging, DB, redaction, LLM client
-backend/tests/
-frontend/   React + Vite + TypeScript + Tailwind
-data/       advisories, scam taxonomy, labelled examples
-evals/      evaluation dataset and metrics
-infra/      Dockerfiles, Postgres init
+  api/       FastAPI routes: analyze, reports, recovery, stats, health
+  agent/     LangGraph analysis graph and all prompts
+  tools/     one file per check
+  ingest/    text, screenshot and recording input
+  rag/       knowledge-base ingestion and hybrid search
+  recovery/  recovery questions, drafts, PDF, case store
+  core/      config, LLM client, redaction, limits, telemetry, rate limits
+frontend/    React + Vite + TypeScript + Tailwind (English and Hindi)
+data/        official advisories, scam taxonomy, labelled examples
+evals/       labelled test set, metrics, baseline, results
+infra/       Dockerfiles, nginx, Postgres init, load test
+docs/        demo walkthrough
 ```

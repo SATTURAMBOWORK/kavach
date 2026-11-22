@@ -151,7 +151,10 @@ async def normalise_audio(
     max_chars: int = 5000,
 ) -> tuple[NormalisedInput, ToolResult]:
     ext = audio_format(data)
-    transcript = await transcriber.transcribe(data, f"recording.{ext}", language=lang)
+    # `lang` is the language the user wants the ANSWER in (the app always sends its UI
+    # language). It says nothing about what was spoken, so Whisper detects that itself: forcing
+    # it would garble a Hindi call checked from the English app, and vice versa.
+    transcript = await transcriber.transcribe(data, f"recording.{ext}")
     if not transcript.text:
         raise MediaError("Kavach couldn't hear any speech in that recording.")
     text = _combine(transcript.text, user_text)

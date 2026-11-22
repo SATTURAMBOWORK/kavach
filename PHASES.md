@@ -15,7 +15,7 @@ own commit and push before the next one starts. The full product spec is in
 | 7 | Recovery mode | Guided help after losing money | ✅ Done |
 | 8 | Frontend | The full user-facing app | ✅ Done |
 | 9 | Hardening | Security, privacy, tracing, load testing | 🚧 Code done — Langfuse live test pending |
-| 10 | Polish | README, demo, deployment | |
+| 10 | Polish | README, demo, deployment | 🚧 Done except deployment (postponed) |
 
 ---
 
@@ -343,7 +343,32 @@ in `.env` (see `.env.example`). Any provider without a key is skipped.
 
 ---
 
-## Phase 10 — Polish
+## Phase 10 — Polish 🚧
+
+> **Status:** done except deployment, which is postponed (to be chosen together, free tiers
+> only).
+>
+> - **README** rewritten: architecture diagram (Mermaid), design decisions, eval results table,
+>   load-test results and an honest list of limitations.
+> - **Demo script** in [docs/DEMO.md](docs/DEMO.md): seven steps with inputs to paste. Steps 1–5
+>   were run live against the real AI through the production build, and behaved as written.
+> - **Production frontend:** Docker now builds the app (type-checked, minified) and serves it
+>   with nginx, which also forwards `/api` to the API (Server-Sent Events unbuffered, 16 MB
+>   uploads, strict Content-Security-Policy, hashed assets cached for a year). Checked in Edge:
+>   it renders fully under the CSP, and a full analysis streams through nginx (verdict after
+>   ~7 s). `npm run dev` is still there for live reload.
+> - **Compose:** Postgres, Redis and the API are now reachable only from this machine
+>   (127.0.0.1). The API trusts nginx's `X-Forwarded-For`, so per-IP limits see real clients.
+>   `API_PORT` picks another host port if 8000 is taken.
+> - **Knowledge base:** RBI BE(A)WARE (2022) and the I4C Cyber Crime Prevention Handbook (2025)
+>   added, 14 sections each (Phase 3's missing advisories).
+>
+> **Bug found while testing the demo, fixed:** the app's language setting was passed to Whisper
+> as the *spoken* language, so every recording was transcribed as if it were in the app's
+> language. An English recording checked from the Hindi app took 40 s and came out as "Hindi".
+> Whisper now detects the spoken language itself; the setting only picks the answer's language.
+>
+> **Found, not fixed:** with Hindi selected, some red-flag titles still come out in English.
 
 **Goal:** ready to show to others and deploy.
 

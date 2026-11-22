@@ -145,6 +145,23 @@ async def test_normalise_audio_truncates_long_transcripts():
     assert "first 100 characters" in result.summary and result.data["truncated"]
 
 
+async def test_reply_language_does_not_force_the_spoken_language():
+    """The app always sends its UI language. A Hindi call checked from the English app must be
+    transcribed as Hindi (auto-detected) while the answer comes in English."""
+    seen = []
+
+    class Recording(FakeTranscriber):
+        async def transcribe(self, data, filename, language=None):
+            seen.append(language)
+            return self.transcript
+
+    t = Recording(Transcript(text="आपका खाता बंद हो जाएगा, OTP बताइए", language="hi", duration_s=9))
+    inp, result = await normalise_audio(b"OggS" + b"\0" * 20, t, lang="en")
+    assert seen == [None]  # Whisper detects the spoken language itself
+    assert inp.language == "en"  # the answer follows the user's choice
+    assert "Hindi" in result.summary
+
+
 async def test_normalise_audio_without_speech_is_rejected():
     t = FakeTranscriber(Transcript(text="", language=None, duration_s=3))
     with pytest.raises(MediaError, match="speech"):
