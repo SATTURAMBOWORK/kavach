@@ -35,6 +35,27 @@ requires no mistakes there). `heldout` is for reporting. Its misses are now publ
 anyone fixes them it is no longer unseen: write new held-out messages before claiming a new score.
 Results: [REDACTION.md](REDACTION.md).
 
+Lookalike domains on their own (are fakes caught, and are genuine sites left alone?), offline and
+free. `--tranco` is optional: it needs `top-1m.csv.zip` from https://tranco-list.eu (the results
+use list `PY4VJ`, 2026-11-29).
+
+```bash
+python ../evals/lookalike.py --compare 85990e4 --tranco top-1m.csv.zip --report ../evals/LOOKALIKE.md
+```
+
+[`dataset/lookalike.jsonl`](dataset/lookalike.jsonl) has 156 fakes (seeded random dnstwist typos and
+"brand + scam word" names) and 54 genuine domains, half `dev`, half `heldout`. Known weaknesses:
+
+- The genuine domains were verified with the same certificate check used to build the app's list,
+  so 100% there is expected. **Tranco is the independent false-alarm check.** It counts flagged
+  sites, not confirmed false alarms: a few (e.g. `whatsapp-plus.net`) deserve the flag.
+- The brands tested are ones on the list, so brands still missing from it aren't measured.
+- The generated `.sbi` names are mislabelled as fakes: only State Bank of India can register
+  `.sbi`. Those the tool trusts still count as misses, because the labels were fixed before
+  scoring.
+
+As above, the published held-out misses are no longer unseen. Results: [LOOKALIKE.md](LOOKALIKE.md).
+
 ## What it measures
 
 | Metric | Meaning |

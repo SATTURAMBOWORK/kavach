@@ -54,6 +54,27 @@ async def test_page_that_only_mentions_a_bank_is_not_a_phishing_signal(make_ctx)
     assert not r.data["suspicious"]  # ...the title doesn't claim to be the bank
 
 
+async def test_a_groups_own_login_page_is_not_phishing_but_hosted_pages_can_be(make_ctx):
+    login = b"""<title>%s | Login</title><form><input type="password"></form>"""
+    for url in ("http://icicidirect.com/login", "http://icici.bank.in/login"):
+        r = await inspect_link(url, make_ctx(page(login % b"ICICI Bank")))
+        assert r.data["claims_brands"] == [] and not r.data["suspicious"]
+    # Anyone can host a page on amazonaws.com, even one that pretends to be Amazon.
+    for brand in (b"ICICI Bank", b"Amazon"):
+        r = await inspect_link(
+            f"http://{brand.decode().replace(' ', '').lower()}.s3.amazonaws.com/x",
+            make_ctx(page(login % brand)),
+        )
+        assert r.data["suspicious"]
+
+
+async def test_tracking_and_recharge_sites_may_name_couriers_and_telecoms(make_ctx):
+    body = b"""<title>Track FedEx, DHL and Blue Dart | Airtel recharge</title>
+    <p>An Indian bank card works too.</p><form><input name="username"></form>"""
+    r = await inspect_link("http://tracker.example/", make_ctx(page(body)))
+    assert r.data["claims_brands"] == [] and not r.data["suspicious"]
+
+
 async def test_private_addresses_are_never_opened(make_ctx):
     ctx = make_ctx(resolver=public_resolver({"intranet.example": "10.0.0.5"}))  # no HTTP allowed
     r = await inspect_link("http://intranet.example/admin", ctx)

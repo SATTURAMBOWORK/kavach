@@ -1,0 +1,210 @@
+{"id": "ld001", "split": "dev", "domain": "airteloffer.top", "expected": "fake", "kind": "brand+word", "brand": "Airtel", "listed_before": false}
+{"id": "ld002", "split": "dev", "domain": "amazonoffer.info", "expected": "fake", "kind": "brand+word", "brand": "Amazon", "listed_before": true}
+{"id": "ld003", "split": "dev", "domain": "angelone-login-verify.info", "expected": "fake", "kind": "brand+word", "brand": "Angel One", "listed_before": false}
+{"id": "ld004", "split": "dev", "domain": "axisbankkyc-update.top", "expected": "fake", "kind": "brand+word", "brand": "Axis Bank", "listed_before": true}
+{"id": "ld005", "split": "dev", "domain": "bajajfinservsecure.xyz", "expected": "fake", "kind": "brand+word", "brand": "Bajaj Finserv", "listed_before": false}
+{"id": "ld006", "split": "dev", "domain": "bankofbaroda-kyc-update.online", "expected": "fake", "kind": "brand+word", "brand": "Bank of Baroda", "listed_before": true}
+{"id": "ld007", "split": "dev", "domain": "bankofindia-support.info", "expected": "fake", "kind": "brand+word", "brand": "Bank of India", "listed_before": false}
+{"id": "ld008", "split": "dev", "domain": "bluedartkyc-update.online", "expected": "fake", "kind": "brand+word", "brand": "Blue Dart", "listed_before": false}
+{"id": "ld009", "split": "dev", "domain": "bseindiakyc-update.in", "expected": "fake", "kind": "brand+word", "brand": "BSE", "listed_before": false}
+{"id": "ld010", "split": "dev", "domain": "bsnlsecure.info", "expected": "fake", "kind": "brand+word", "brand": "BSNL", "listed_before": false}
+{"id": "ld011", "split": "dev", "domain": "dhllogin-verify.top", "expected": "fake", "kind": "brand+word", "brand": "DHL", "listed_before": false}
+{"id": "ld012", "split": "dev", "domain": "federalbank-customer-care.xyz", "expected": "fake", "kind": "brand+word", "brand": "Federal Bank", "listed_before": false}
+{"id": "ld013", "split": "dev", "domain": "fedex-login-verify.com", "expected": "fake", "kind": "brand+word", "brand": "FedEx", "listed_before": false}
+{"id": "ld014", "split": "dev", "domain": "flipkartcustomer-care.in", "expected": "fake", "kind": "brand+word", "brand": "Flipkart", "listed_before": true}
+{"id": "ld015", "split": "dev", "domain": "hdfcbank-kyc-update.com", "expected": "fake", "kind": "brand+word", "brand": "HDFC Bank", "listed_before": true}
+{"id": "ld016", "split": "dev", "domain": "icicibankrefund.top", "expected": "fake", "kind": "brand+word", "brand": "ICICI Bank", "listed_before": true}
+{"id": "ld017", "split": "dev", "domain": "idbibank-kyc-update.online", "expected": "fake", "kind": "brand+word", "brand": "IDBI Bank", "listed_before": false}
+{"id": "ld018", "split": "dev", "domain": "idfcfirst-secure.com", "expected": "fake", "kind": "brand+word", "brand": "IDFC First Bank", "listed_before": false}
+{"id": "ld019", "split": "dev", "domain": "indianbanksecure.online", "expected": "fake", "kind": "brand+word", "brand": "Indian Bank", "listed_before": false}
+{"id": "ld020", "split": "dev", "domain": "indusind-rewards.info", "expected": "fake", "kind": "brand+word", "brand": "IndusInd Bank", "listed_before": false}
+{"id": "ld021", "split": "dev", "domain": "irctcoffer.online", "expected": "fake", "kind": "brand+word", "brand": "IRCTC", "listed_before": true}
+{"id": "ld022", "split": "dev", "domain": "jio-customer-care.top", "expected": "fake", "kind": "brand+word", "brand": "Jio", "listed_before": false}
+{"id": "ld023", "split": "dev", "domain": "kotakkyc-update.top", "expected": "fake", "kind": "brand+word", "brand": "Kotak Mahindra Bank", "listed_before": true}
+{"id": "ld024", "split": "dev", "domain": "licindia-kyc-update.com", "expected": "fake", "kind": "brand+word", "brand": "LIC", "listed_before": false}
+{"id": "ld025", "split": "dev", "domain": "meesho-support.info", "expected": "fake", "kind": "brand+word", "brand": "Meesho", "listed_before": false}
+{"id": "ld026", "split": "dev", "domain": "mobikwik-customer-care.xyz", "expected": "fake", "kind": "brand+word", "brand": "MobiKwik", "listed_before": false}
+{"id": "ld027", "split": "dev", "domain": "myntrarefund.top", "expected": "fake", "kind": "brand+word", "brand": "Myntra", "listed_before": false}
+{"id": "ld028", "split": "dev", "domain": "myvi-login-verify.top", "expected": "fake", "kind": "brand+word", "brand": "Vi", "listed_before": false}
+{"id": "ld029", "split": "dev", "domain": "netflix-refund.top", "expected": "fake", "kind": "brand+word", "brand": "Netflix", "listed_before": false}
+{"id": "ld030", "split": "dev", "domain": "nseindia-offer.top", "expected": "fake", "kind": "brand+word", "brand": "NSE", "listed_before": false}
+{"id": "ld031", "split": "dev", "domain": "paytm-support.com", "expected": "fake", "kind": "brand+word", "brand": "Paytm", "listed_before": true}
+{"id": "ld032", "split": "dev", "domain": "phonepe-secure.com", "expected": "fake", "kind": "brand+word", "brand": "PhonePe", "listed_before": true}
+{"id": "ld033", "split": "dev", "domain": "rblbankcustomer-care.xyz", "expected": "fake", "kind": "brand+word", "brand": "RBL Bank", "listed_before": false}
+{"id": "ld034", "split": "dev", "domain": "sbi-customer-care.top", "expected": "fake", "kind": "brand+word", "brand": "State Bank of India", "listed_before": true}
+{"id": "ld035", "split": "dev", "domain": "swiggysupport.top", "expected": "fake", "kind": "brand+word", "brand": "Swiggy", "listed_before": false}
+{"id": "ld036", "split": "dev", "domain": "tatapower-secure.online", "expected": "fake", "kind": "brand+word", "brand": "Tata Power", "listed_before": false}
+{"id": "ld037", "split": "dev", "domain": "whatsapprefund.xyz", "expected": "fake", "kind": "brand+word", "brand": "WhatsApp", "listed_before": true}
+{"id": "ld038", "split": "dev", "domain": "yesbank-login-verify.online", "expected": "fake", "kind": "brand+word", "brand": "Yes Bank", "listed_before": false}
+{"id": "ld039", "split": "dev", "domain": "zomato-secure.com", "expected": "fake", "kind": "brand+word", "brand": "Zomato", "listed_before": false}
+{"id": "ld040", "split": "dev", "domain": "bankofinc1ia.co.in", "expected": "fake", "kind": "typo", "brand": "Bank of India", "listed_before": false}
+{"id": "ld041", "split": "dev", "domain": "banl.co.in", "expected": "fake", "kind": "typo", "brand": "BSNL", "listed_before": false}
+{"id": "ld042", "split": "dev", "domain": "induianbank.in", "expected": "fake", "kind": "typo", "brand": "Indian Bank", "listed_before": false}
+{"id": "ld043", "split": "dev", "domain": "onlinescli.sbi", "expected": "fake", "kind": "typo", "brand": "State Bank of India", "listed_before": true}
+{"id": "ld044", "split": "dev", "domain": "tatapouver.com", "expected": "fake", "kind": "typo", "brand": "Tata Power", "listed_before": false}
+{"id": "ld045", "split": "dev", "domain": "xn--bajjfnserv-j4a29f.in", "expected": "fake", "kind": "typo", "brand": "Bajaj Finserv", "listed_before": false}
+{"id": "ld046", "split": "dev", "domain": "xn--beindla-dpb.com", "expected": "fake", "kind": "typo", "brand": "BSE", "listed_before": false}
+{"id": "ld047", "split": "dev", "domain": "xn--bledat-f6c2265c.com", "expected": "fake", "kind": "typo", "brand": "Blue Dart", "listed_before": false}
+{"id": "ld048", "split": "dev", "domain": "xn--bnkofbarod-qgb802b.in", "expected": "fake", "kind": "typo", "brand": "Bank of Baroda", "listed_before": true}
+{"id": "ld049", "split": "dev", "domain": "xn--dfcbnk-2m7bm5b.com", "expected": "fake", "kind": "typo", "brand": "HDFC Bank", "listed_before": true}
+{"id": "ld050", "split": "dev", "domain": "xn--dibank-27a15e.in", "expected": "fake", "kind": "typo", "brand": "IDBI Bank", "listed_before": false}
+{"id": "ld051", "split": "dev", "domain": "xn--ederalban-3rb3942f.co.in", "expected": "fake", "kind": "typo", "brand": "Federal Bank", "listed_before": false}
+{"id": "ld052", "split": "dev", "domain": "xn--eindia-vfb47805a.com", "expected": "fake", "kind": "typo", "brand": "NSE", "listed_before": false}
+{"id": "ld053", "split": "dev", "domain": "xn--etfix-85a0e.com", "expected": "fake", "kind": "typo", "brand": "Netflix", "listed_before": false}
+{"id": "ld054", "split": "dev", "domain": "xn--fdx-jma5u.com", "expected": "fake", "kind": "typo", "brand": "FedEx", "listed_before": false}
+{"id": "ld055", "split": "dev", "domain": "xn--flpart-c9a1569f.com", "expected": "fake", "kind": "typo", "brand": "Flipkart", "listed_before": true}
+{"id": "ld056", "split": "dev", "domain": "xn--htsapp-wyc0695c.com", "expected": "fake", "kind": "typo", "brand": "WhatsApp", "listed_before": true}
+{"id": "ld057", "split": "dev", "domain": "xn--icibank-l6a642a.com", "expected": "fake", "kind": "typo", "brand": "ICICI Bank", "listed_before": true}
+{"id": "ld058", "split": "dev", "domain": "xn--idcfrstbank-11e3333g.com", "expected": "fake", "kind": "typo", "brand": "IDFC First Bank", "listed_before": false}
+{"id": "ld059", "split": "dev", "domain": "xn--induid-66c1797c.com", "expected": "fake", "kind": "typo", "brand": "IndusInd Bank", "listed_before": false}
+{"id": "ld060", "split": "dev", "domain": "xn--irct-813a.co.in", "expected": "fake", "kind": "typo", "brand": "IRCTC", "listed_before": true}
+{"id": "ld061", "split": "dev", "domain": "xn--irte-y0a79f.in", "expected": "fake", "kind": "typo", "brand": "Airtel", "listed_before": false}
+{"id": "ld062", "split": "dev", "domain": "xn--l-tja703t.com", "expected": "fake", "kind": "typo", "brand": "DHL", "listed_before": false}
+{"id": "ld063", "split": "dev", "domain": "xn--liidia-j2a93125a.in", "expected": "fake", "kind": "typo", "brand": "LIC", "listed_before": false}
+{"id": "ld064", "split": "dev", "domain": "xn--mazo-9sa0706b.in", "expected": "fake", "kind": "typo", "brand": "Amazon", "listed_before": true}
+{"id": "ld065", "split": "dev", "domain": "xn--mesh-lva35a.com", "expected": "fake", "kind": "typo", "brand": "Meesho", "listed_before": false}
+{"id": "ld066", "split": "dev", "domain": "xn--mnra-gsa74h.com", "expected": "fake", "kind": "typo", "brand": "Myntra", "listed_before": false}
+{"id": "ld067", "split": "dev", "domain": "xn--mobikwlc-xud.com", "expected": "fake", "kind": "typo", "brand": "MobiKwik", "listed_before": false}
+{"id": "ld068", "split": "dev", "domain": "xn--ngelne-hta2242d.in", "expected": "fake", "kind": "typo", "brand": "Angel One", "listed_before": false}
+{"id": "ld069", "split": "dev", "domain": "xn--nyvi-44b.in", "expected": "fake", "kind": "typo", "brand": "Vi", "listed_before": false}
+{"id": "ld070", "split": "dev", "domain": "xn--o-bva572t.com", "expected": "fake", "kind": "typo", "brand": "Jio", "listed_before": false}
+{"id": "ld071", "split": "dev", "domain": "xn--ota-6uad.com", "expected": "fake", "kind": "typo", "brand": "Kotak Mahindra Bank", "listed_before": true}
+{"id": "ld072", "split": "dev", "domain": "xn--pam-kzb4776a.com", "expected": "fake", "kind": "typo", "brand": "Paytm", "listed_before": true}
+{"id": "ld073", "split": "dev", "domain": "xn--phope-wza19a.com", "expected": "fake", "kind": "typo", "brand": "PhonePe", "listed_before": true}
+{"id": "ld074", "split": "dev", "domain": "xn--rbldnk-zoc.com", "expected": "fake", "kind": "typo", "brand": "RBL Bank", "listed_before": false}
+{"id": "ld075", "split": "dev", "domain": "xn--swy-ysaa2d.com", "expected": "fake", "kind": "typo", "brand": "Swiggy", "listed_before": false}
+{"id": "ld076", "split": "dev", "domain": "xn--xibank-jjb72r.com", "expected": "fake", "kind": "typo", "brand": "Axis Bank", "listed_before": true}
+{"id": "ld077", "split": "dev", "domain": "xn--yesan-3jb61e.in", "expected": "fake", "kind": "typo", "brand": "Yes Bank", "listed_before": false}
+{"id": "ld078", "split": "dev", "domain": "xn--zomao-neb.com", "expected": "fake", "kind": "typo", "brand": "Zomato", "listed_before": false}
+{"id": "ld079", "split": "dev", "domain": "airtel.in", "expected": "genuine", "kind": "brand site", "brand": "Airtel", "listed_before": false}
+{"id": "ld080", "split": "dev", "domain": "angelone.in", "expected": "genuine", "kind": "brand site", "brand": "Angel One", "listed_before": false}
+{"id": "ld081", "split": "dev", "domain": "bajajfinserv.in", "expected": "genuine", "kind": "brand site", "brand": "Bajaj Finserv", "listed_before": false}
+{"id": "ld082", "split": "dev", "domain": "bankofbaroda.in", "expected": "genuine", "kind": "brand site", "brand": "Bank of Baroda", "listed_before": true}
+{"id": "ld083", "split": "dev", "domain": "bluedart.com", "expected": "genuine", "kind": "brand site", "brand": "Blue Dart", "listed_before": false}
+{"id": "ld084", "split": "dev", "domain": "dhl.com", "expected": "genuine", "kind": "brand site", "brand": "DHL", "listed_before": false}
+{"id": "ld085", "split": "dev", "domain": "flipkart.com", "expected": "genuine", "kind": "brand site", "brand": "Flipkart", "listed_before": true}
+{"id": "ld086", "split": "dev", "domain": "hdfcbank.com", "expected": "genuine", "kind": "brand site", "brand": "HDFC Bank", "listed_before": true}
+{"id": "ld087", "split": "dev", "domain": "icicibank.com", "expected": "genuine", "kind": "brand site", "brand": "ICICI Bank", "listed_before": true}
+{"id": "ld088", "split": "dev", "domain": "indianbank.in", "expected": "genuine", "kind": "brand site", "brand": "Indian Bank", "listed_before": false}
+{"id": "ld089", "split": "dev", "domain": "indusind.com", "expected": "genuine", "kind": "brand site", "brand": "IndusInd Bank", "listed_before": false}
+{"id": "ld090", "split": "dev", "domain": "irctc.co.in", "expected": "genuine", "kind": "brand site", "brand": "IRCTC", "listed_before": true}
+{"id": "ld091", "split": "dev", "domain": "kotak.com", "expected": "genuine", "kind": "brand site", "brand": "Kotak Mahindra Bank", "listed_before": true}
+{"id": "ld092", "split": "dev", "domain": "licindia.in", "expected": "genuine", "kind": "brand site", "brand": "LIC", "listed_before": false}
+{"id": "ld093", "split": "dev", "domain": "myvi.in", "expected": "genuine", "kind": "brand site", "brand": "Vi", "listed_before": false}
+{"id": "ld094", "split": "dev", "domain": "paytm.com", "expected": "genuine", "kind": "brand site", "brand": "Paytm", "listed_before": true}
+{"id": "ld095", "split": "dev", "domain": "swiggy.com", "expected": "genuine", "kind": "brand site", "brand": "Swiggy", "listed_before": false}
+{"id": "ld096", "split": "dev", "domain": "whatsapp.com", "expected": "genuine", "kind": "brand site", "brand": "WhatsApp", "listed_before": true}
+{"id": "ld097", "split": "dev", "domain": "yesbank.in", "expected": "genuine", "kind": "brand site", "brand": "Yes Bank", "listed_before": false}
+{"id": "ld098", "split": "dev", "domain": "bank.sbi", "expected": "genuine", "kind": "related site", "brand": null, "listed_before": false}
+{"id": "ld099", "split": "dev", "domain": "icicidirect.com", "expected": "genuine", "kind": "related site", "brand": null, "listed_before": false}
+{"id": "ld100", "split": "dev", "domain": "irctctourism.com", "expected": "genuine", "kind": "related site", "brand": null, "listed_before": false}
+{"id": "ld101", "split": "dev", "domain": "kotaksecurities.com", "expected": "genuine", "kind": "related site", "brand": null, "listed_before": false}
+{"id": "ld102", "split": "dev", "domain": "paytmbank.com", "expected": "genuine", "kind": "related site", "brand": null, "listed_before": false}
+{"id": "ld103", "split": "dev", "domain": "paytmmoney.com", "expected": "genuine", "kind": "related site", "brand": null, "listed_before": false}
+{"id": "ld104", "split": "dev", "domain": "sbilife.co.in", "expected": "genuine", "kind": "related site", "brand": null, "listed_before": false}
+{"id": "ld105", "split": "dev", "domain": "whatsapp.net", "expected": "genuine", "kind": "related site", "brand": null, "listed_before": false}
+{"id": "ld106", "split": "heldout", "domain": "airtel-login-verify.in", "expected": "fake", "kind": "brand+word", "brand": "Airtel", "listed_before": false}
+{"id": "ld107", "split": "heldout", "domain": "amazon-rewards.info", "expected": "fake", "kind": "brand+word", "brand": "Amazon", "listed_before": true}
+{"id": "ld108", "split": "heldout", "domain": "angelonesecure.info", "expected": "fake", "kind": "brand+word", "brand": "Angel One", "listed_before": false}
+{"id": "ld109", "split": "heldout", "domain": "axisbank-refund.com", "expected": "fake", "kind": "brand+word", "brand": "Axis Bank", "listed_before": true}
+{"id": "ld110", "split": "heldout", "domain": "bajajfinservrewards.top", "expected": "fake", "kind": "brand+word", "brand": "Bajaj Finserv", "listed_before": false}
+{"id": "ld111", "split": "heldout", "domain": "bankofbaroda-customer-care.info", "expected": "fake", "kind": "brand+word", "brand": "Bank of Baroda", "listed_before": true}
+{"id": "ld112", "split": "heldout", "domain": "bankofindia-secure.online", "expected": "fake", "kind": "brand+word", "brand": "Bank of India", "listed_before": false}
+{"id": "ld113", "split": "heldout", "domain": "bluedart-login-verify.xyz", "expected": "fake", "kind": "brand+word", "brand": "Blue Dart", "listed_before": false}
+{"id": "ld114", "split": "heldout", "domain": "bseindia-offer.in", "expected": "fake", "kind": "brand+word", "brand": "BSE", "listed_before": false}
+{"id": "ld115", "split": "heldout", "domain": "bsnlsupport.top", "expected": "fake", "kind": "brand+word", "brand": "BSNL", "listed_before": false}
+{"id": "ld116", "split": "heldout", "domain": "dhl-offer.info", "expected": "fake", "kind": "brand+word", "brand": "DHL", "listed_before": false}
+{"id": "ld117", "split": "heldout", "domain": "federalbanksupport.online", "expected": "fake", "kind": "brand+word", "brand": "Federal Bank", "listed_before": false}
+{"id": "ld118", "split": "heldout", "domain": "fedex-kyc-update.online", "expected": "fake", "kind": "brand+word", "brand": "FedEx", "listed_before": false}
+{"id": "ld119", "split": "heldout", "domain": "flipkartrewards.in", "expected": "fake", "kind": "brand+word", "brand": "Flipkart", "listed_before": true}
+{"id": "ld120", "split": "heldout", "domain": "hdfcbank-secure.com", "expected": "fake", "kind": "brand+word", "brand": "HDFC Bank", "listed_before": true}
+{"id": "ld121", "split": "heldout", "domain": "icicibankoffer.in", "expected": "fake", "kind": "brand+word", "brand": "ICICI Bank", "listed_before": true}
+{"id": "ld122", "split": "heldout", "domain": "idbibank-rewards.online", "expected": "fake", "kind": "brand+word", "brand": "IDBI Bank", "listed_before": false}
+{"id": "ld123", "split": "heldout", "domain": "idfcfirstlogin-verify.info", "expected": "fake", "kind": "brand+word", "brand": "IDFC First Bank", "listed_before": false}
+{"id": "ld124", "split": "heldout", "domain": "indianbankrewards.xyz", "expected": "fake", "kind": "brand+word", "brand": "Indian Bank", "listed_before": false}
+{"id": "ld125", "split": "heldout", "domain": "indusindrefund.top", "expected": "fake", "kind": "brand+word", "brand": "IndusInd Bank", "listed_before": false}
+{"id": "ld126", "split": "heldout", "domain": "irctc-refund.in", "expected": "fake", "kind": "brand+word", "brand": "IRCTC", "listed_before": true}
+{"id": "ld127", "split": "heldout", "domain": "jio-offer.xyz", "expected": "fake", "kind": "brand+word", "brand": "Jio", "listed_before": false}
+{"id": "ld128", "split": "heldout", "domain": "kotaksecure.in", "expected": "fake", "kind": "brand+word", "brand": "Kotak Mahindra Bank", "listed_before": true}
+{"id": "ld129", "split": "heldout", "domain": "licindia-secure.xyz", "expected": "fake", "kind": "brand+word", "brand": "LIC", "listed_before": false}
+{"id": "ld130", "split": "heldout", "domain": "meesho-rewards.in", "expected": "fake", "kind": "brand+word", "brand": "Meesho", "listed_before": false}
+{"id": "ld131", "split": "heldout", "domain": "mobikwik-kyc-update.top", "expected": "fake", "kind": "brand+word", "brand": "MobiKwik", "listed_before": false}
+{"id": "ld132", "split": "heldout", "domain": "myntrasupport.in", "expected": "fake", "kind": "brand+word", "brand": "Myntra", "listed_before": false}
+{"id": "ld133", "split": "heldout", "domain": "myvi-rewards.online", "expected": "fake", "kind": "brand+word", "brand": "Vi", "listed_before": false}
+{"id": "ld134", "split": "heldout", "domain": "netflixkyc-update.info", "expected": "fake", "kind": "brand+word", "brand": "Netflix", "listed_before": false}
+{"id": "ld135", "split": "heldout", "domain": "nseindia-customer-care.top", "expected": "fake", "kind": "brand+word", "brand": "NSE", "listed_before": false}
+{"id": "ld136", "split": "heldout", "domain": "paytm-customer-care.online", "expected": "fake", "kind": "brand+word", "brand": "Paytm", "listed_before": true}
+{"id": "ld137", "split": "heldout", "domain": "phonepe-refund.com", "expected": "fake", "kind": "brand+word", "brand": "PhonePe", "listed_before": true}
+{"id": "ld138", "split": "heldout", "domain": "rblbank-rewards.info", "expected": "fake", "kind": "brand+word", "brand": "RBL Bank", "listed_before": false}
+{"id": "ld139", "split": "heldout", "domain": "sbi-refund.info", "expected": "fake", "kind": "brand+word", "brand": "State Bank of India", "listed_before": true}
+{"id": "ld140", "split": "heldout", "domain": "swiggy-customer-care.com", "expected": "fake", "kind": "brand+word", "brand": "Swiggy", "listed_before": false}
+{"id": "ld141", "split": "heldout", "domain": "tatapoweroffer.top", "expected": "fake", "kind": "brand+word", "brand": "Tata Power", "listed_before": false}
+{"id": "ld142", "split": "heldout", "domain": "whatsapp-login-verify.info", "expected": "fake", "kind": "brand+word", "brand": "WhatsApp", "listed_before": true}
+{"id": "ld143", "split": "heldout", "domain": "yesbanksupport.top", "expected": "fake", "kind": "brand+word", "brand": "Yes Bank", "listed_before": false}
+{"id": "ld144", "split": "heldout", "domain": "zomato-refund.top", "expected": "fake", "kind": "brand+word", "brand": "Zomato", "listed_before": false}
+{"id": "ld145", "split": "heldout", "domain": "blhl.com", "expected": "fake", "kind": "typo", "brand": "DHL", "listed_before": false}
+{"id": "ld146", "split": "heldout", "domain": "moobikwik.com", "expected": "fake", "kind": "typo", "brand": "MobiKwik", "listed_before": false}
+{"id": "ld147", "split": "heldout", "domain": "netfmlix.com", "expected": "fake", "kind": "typo", "brand": "Netflix", "listed_before": false}
+{"id": "ld148", "split": "heldout", "domain": "xn--amaz-3qa47m.in", "expected": "fake", "kind": "typo", "brand": "Amazon", "listed_before": true}
+{"id": "ld149", "split": "heldout", "domain": "xn--anelne-qbc6130d.in", "expected": "fake", "kind": "typo", "brand": "Angel One", "listed_before": false}
+{"id": "ld150", "split": "heldout", "domain": "xn--axsbnk-sta9532d.com", "expected": "fake", "kind": "typo", "brand": "Axis Bank", "listed_before": true}
+{"id": "ld151", "split": "heldout", "domain": "xn--bajajfinsr-57a9184k.in", "expected": "fake", "kind": "typo", "brand": "Bajaj Finserv", "listed_before": false}
+{"id": "ld152", "split": "heldout", "domain": "xn--bankfinia-115d80f.co.in", "expected": "fake", "kind": "typo", "brand": "Bank of India", "listed_before": false}
+{"id": "ld153", "split": "heldout", "domain": "xn--bankofbard-qgb2727f.in", "expected": "fake", "kind": "typo", "brand": "Bank of Baroda", "listed_before": true}
+{"id": "ld154", "split": "heldout", "domain": "xn--bsndia-qva64p.com", "expected": "fake", "kind": "typo", "brand": "BSE", "listed_before": false}
+{"id": "ld155", "split": "heldout", "domain": "xn--dfcbnk-zta7301d.com", "expected": "fake", "kind": "typo", "brand": "HDFC Bank", "listed_before": true}
+{"id": "ld156", "split": "heldout", "domain": "xn--fedrlbank-81d4011f.co.in", "expected": "fake", "kind": "typo", "brand": "Federal Bank", "listed_before": false}
+{"id": "ld157", "split": "heldout", "domain": "xn--fex-dra3128a.com", "expected": "fake", "kind": "typo", "brand": "FedEx", "listed_before": false}
+{"id": "ld158", "split": "heldout", "domain": "xn--flipkr-ukb08q.com", "expected": "fake", "kind": "typo", "brand": "Flipkart", "listed_before": true}
+{"id": "ld159", "split": "heldout", "domain": "xn--icicibk-bxa70w.com", "expected": "fake", "kind": "typo", "brand": "ICICI Bank", "listed_before": true}
+{"id": "ld160", "split": "heldout", "domain": "xn--idbank-d2c6667c.in", "expected": "fake", "kind": "typo", "brand": "IDBI Bank", "listed_before": false}
+{"id": "ld161", "split": "heldout", "domain": "xn--idfflrstbank-mdb.com", "expected": "fake", "kind": "typo", "brand": "IDFC First Bank", "listed_before": false}
+{"id": "ld162", "split": "heldout", "domain": "xn--inianbank-m3d.in", "expected": "fake", "kind": "typo", "brand": "Indian Bank", "listed_before": false}
+{"id": "ld163", "split": "heldout", "domain": "xn--irte-9na85c.in", "expected": "fake", "kind": "typo", "brand": "Airtel", "listed_before": false}
+{"id": "ld164", "split": "heldout", "domain": "xn--j-4la00b.com", "expected": "fake", "kind": "typo", "brand": "Jio", "listed_before": false}
+{"id": "ld165", "split": "heldout", "domain": "xn--ktk-jla76g.com", "expected": "fake", "kind": "typo", "brand": "Kotak Mahindra Bank", "listed_before": true}
+{"id": "ld166", "split": "heldout", "domain": "xn--lcidia-bwa06e.in", "expected": "fake", "kind": "typo", "brand": "LIC", "listed_before": false}
+{"id": "ld167", "split": "heldout", "domain": "xn--ledart-hrb76i.com", "expected": "fake", "kind": "typo", "brand": "Blue Dart", "listed_before": false}
+{"id": "ld168", "split": "heldout", "domain": "xn--mcesh-681b.com", "expected": "fake", "kind": "typo", "brand": "Meesho", "listed_before": false}
+{"id": "ld169", "split": "heldout", "domain": "xn--mi-ohsz5f.in", "expected": "fake", "kind": "typo", "brand": "Vi", "listed_before": false}
+{"id": "ld170", "split": "heldout", "domain": "xn--mtra-b2a74l.com", "expected": "fake", "kind": "typo", "brand": "Myntra", "listed_before": false}
+{"id": "ld171", "split": "heldout", "domain": "xn--ndusnd-z8a9471d.com", "expected": "fake", "kind": "typo", "brand": "IndusInd Bank", "listed_before": false}
+{"id": "ld172", "split": "heldout", "domain": "xn--nl-1sa58j.co.in", "expected": "fake", "kind": "typo", "brand": "BSNL", "listed_before": false}
+{"id": "ld173", "split": "heldout", "domain": "xn--nseid1a-5k3z.com", "expected": "fake", "kind": "typo", "brand": "NSE", "listed_before": false}
+{"id": "ld174", "split": "heldout", "domain": "xn--onliebi-slb9218d.sbi", "expected": "fake", "kind": "typo", "brand": "State Bank of India", "listed_before": true}
+{"id": "ld175", "split": "heldout", "domain": "xn--phoep-z0a21a.com", "expected": "fake", "kind": "typo", "brand": "PhonePe", "listed_before": true}
+{"id": "ld176", "split": "heldout", "domain": "xn--pym-mla55d.com", "expected": "fake", "kind": "typo", "brand": "Paytm", "listed_before": true}
+{"id": "ld177", "split": "heldout", "domain": "xn--rblan-s5a99q.com", "expected": "fake", "kind": "typo", "brand": "RBL Bank", "listed_before": false}
+{"id": "ld178", "split": "heldout", "domain": "xn--rcc-bmb1387a.co.in", "expected": "fake", "kind": "typo", "brand": "IRCTC", "listed_before": true}
+{"id": "ld179", "split": "heldout", "domain": "xn--swiy-27bf.com", "expected": "fake", "kind": "typo", "brand": "Swiggy", "listed_before": false}
+{"id": "ld180", "split": "heldout", "domain": "xn--ttpower-fxa2y.com", "expected": "fake", "kind": "typo", "brand": "Tata Power", "listed_before": false}
+{"id": "ld181", "split": "heldout", "domain": "xn--watspp-6ta6401d.com", "expected": "fake", "kind": "typo", "brand": "WhatsApp", "listed_before": true}
+{"id": "ld182", "split": "heldout", "domain": "xn--ybank-nsa62f.in", "expected": "fake", "kind": "typo", "brand": "Yes Bank", "listed_before": false}
+{"id": "ld183", "split": "heldout", "domain": "xn--zmat-q33ad.com", "expected": "fake", "kind": "typo", "brand": "Zomato", "listed_before": false}
+{"id": "ld184", "split": "heldout", "domain": "amazon.in", "expected": "genuine", "kind": "brand site", "brand": "Amazon", "listed_before": true}
+{"id": "ld185", "split": "heldout", "domain": "axisbank.com", "expected": "genuine", "kind": "brand site", "brand": "Axis Bank", "listed_before": true}
+{"id": "ld186", "split": "heldout", "domain": "bankofindia.co.in", "expected": "genuine", "kind": "brand site", "brand": "Bank of India", "listed_before": false}
+{"id": "ld187", "split": "heldout", "domain": "bseindia.com", "expected": "genuine", "kind": "brand site", "brand": "BSE", "listed_before": false}
+{"id": "ld188", "split": "heldout", "domain": "bsnl.co.in", "expected": "genuine", "kind": "brand site", "brand": "BSNL", "listed_before": false}
+{"id": "ld189", "split": "heldout", "domain": "federalbank.co.in", "expected": "genuine", "kind": "brand site", "brand": "Federal Bank", "listed_before": false}
+{"id": "ld190", "split": "heldout", "domain": "fedex.com", "expected": "genuine", "kind": "brand site", "brand": "FedEx", "listed_before": false}
+{"id": "ld191", "split": "heldout", "domain": "idbibank.in", "expected": "genuine", "kind": "brand site", "brand": "IDBI Bank", "listed_before": false}
+{"id": "ld192", "split": "heldout", "domain": "idfcfirstbank.com", "expected": "genuine", "kind": "brand site", "brand": "IDFC First Bank", "listed_before": false}
+{"id": "ld193", "split": "heldout", "domain": "jio.com", "expected": "genuine", "kind": "brand site", "brand": "Jio", "listed_before": false}
+{"id": "ld194", "split": "heldout", "domain": "meesho.com", "expected": "genuine", "kind": "brand site", "brand": "Meesho", "listed_before": false}
+{"id": "ld195", "split": "heldout", "domain": "mobikwik.com", "expected": "genuine", "kind": "brand site", "brand": "MobiKwik", "listed_before": false}
+{"id": "ld196", "split": "heldout", "domain": "myntra.com", "expected": "genuine", "kind": "brand site", "brand": "Myntra", "listed_before": false}
+{"id": "ld197", "split": "heldout", "domain": "netflix.com", "expected": "genuine", "kind": "brand site", "brand": "Netflix", "listed_before": false}
+{"id": "ld198", "split": "heldout", "domain": "nseindia.com", "expected": "genuine", "kind": "brand site", "brand": "NSE", "listed_before": false}
+{"id": "ld199", "split": "heldout", "domain": "onlinesbi.sbi", "expected": "genuine", "kind": "brand site", "brand": "State Bank of India", "listed_before": true}
+{"id": "ld200", "split": "heldout", "domain": "phonepe.com", "expected": "genuine", "kind": "brand site", "brand": "PhonePe", "listed_before": true}
+{"id": "ld201", "split": "heldout", "domain": "rblbank.com", "expected": "genuine", "kind": "brand site", "brand": "RBL Bank", "listed_before": false}
+{"id": "ld202", "split": "heldout", "domain": "tatapower.com", "expected": "genuine", "kind": "brand site", "brand": "Tata Power", "listed_before": false}
+{"id": "ld203", "split": "heldout", "domain": "zomato.com", "expected": "genuine", "kind": "brand site", "brand": "Zomato", "listed_before": false}
+{"id": "ld204", "split": "heldout", "domain": "hdfclife.com", "expected": "genuine", "kind": "related site", "brand": null, "listed_before": false}
+{"id": "ld205", "split": "heldout", "domain": "icicilombard.com", "expected": "genuine", "kind": "related site", "brand": null, "listed_before": false}
+{"id": "ld206", "split": "heldout", "domain": "icicipruamc.com", "expected": "genuine", "kind": "related site", "brand": null, "listed_before": false}
+{"id": "ld207", "split": "heldout", "domain": "iciciprulife.com", "expected": "genuine", "kind": "related site", "brand": null, "listed_before": false}
+{"id": "ld208", "split": "heldout", "domain": "irctc.com", "expected": "genuine", "kind": "related site", "brand": null, "listed_before": false}
+{"id": "ld209", "split": "heldout", "domain": "kotaklife.com", "expected": "genuine", "kind": "related site", "brand": null, "listed_before": false}
+{"id": "ld210", "split": "heldout", "domain": "kotakmf.com", "expected": "genuine", "kind": "related site", "brand": null, "listed_before": false}

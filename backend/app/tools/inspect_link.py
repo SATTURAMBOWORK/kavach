@@ -25,7 +25,8 @@ import httpx
 from app.tools.base import ToolContext, ToolResult, registrable_domain
 from app.tools.expand_url import UnsafeURL, _check_safe
 from app.tools.injection import find_injection
-from app.tools.known_domains import BRANDS
+from app.tools.known_domains import BRANDS, USER_CONTENT_DOMAINS
+from app.tools.lookalike import is_trusted_domain, related_brand
 
 NAME = "inspect_link"
 MAX_HOPS = 4
@@ -104,9 +105,15 @@ def normalise(url: str) -> str:
 
 def _claimed_brands(text: str, domain: str) -> list[str]:
     """Brands the page names but whose official domains it is not on."""
+    if is_trusted_domain(domain):  # e.g. a link that redirects to the bank's .bank.in site
+        return []
+    hosts_anyone = registrable_domain(domain) in USER_CONTENT_DOMAINS
+    owner = None if hosts_anyone else related_brand(domain)
     out = []
     low = text.lower()
     for brand in BRANDS:
+        if not brand.check_pages or brand.name == owner:
+            continue
         if any(registrable_domain(domain) == registrable_domain(d) for d in brand.domains):
             continue
         long_names = [brand.name.lower(), *(k for k in brand.keywords if len(k) > 4)]
