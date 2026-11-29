@@ -23,6 +23,18 @@ Relevance labels are in [`dataset/retrieval.jsonl`](dataset/retrieval.jsonl): fo
 message, the advisory sections (`<file stem>#<section>`) that really fit it. Kavach's own
 judgement, worth reviewing like the other labels. Results: [RETRIEVAL.md](RETRIEVAL.md).
 
+Redaction on its own (is sensitive data hidden, and is evidence kept?), offline and free:
+
+```bash
+python ../evals/redaction.py --compare 85990e4 --report ../evals/REDACTION.md
+```
+
+[`dataset/redaction.jsonl`](dataset/redaction.jsonl) has 119 made-up messages, with labels inline:
+`{{otp|482913}}` must be hidden, `{{keep|1930}}` must survive. Tune the rules on `dev` only (CI
+requires no mistakes there). `heldout` is for reporting. Its misses are now published, so once
+anyone fixes them it is no longer unseen: write new held-out messages before claiming a new score.
+Results: [REDACTION.md](REDACTION.md).
+
 ## What it measures
 
 | Metric | Meaning |

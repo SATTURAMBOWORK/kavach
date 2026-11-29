@@ -70,7 +70,7 @@ What happens to one message:
 
 ```
 input ─► (screenshot: vision model reads it │ recording: Whisper transcribes it)
-      ─► redact OTPs, card, account and Aadhaar numbers
+      ─► redact OTPs, card, account, Aadhaar and PAN numbers
       ─► extract links, phone numbers, UPI IDs, amounts, organisations
       ─► classify_intent ─► plan_checks ─► run_tools ─► search advisories ─► decide_verdict ─► explain
                                                                       │  not confident ▲
@@ -171,6 +171,16 @@ Advice reads like advice, not like a scam message, so the reranker scores even f
 low; that is why advice must pass both the reranker and the similarity cut-off. Jina's newer
 `jina-reranker-v3` was tried and ranked worse here than plain fusion.
 
+Redaction, measured offline with `python evals/redaction.py` on made-up English, Hindi and
+Hinglish messages. The held-out messages weren't used to tune the rules, but have the same author,
+so expect lower scores on real messages. Full results: [evals/REDACTION.md](evals/REDACTION.md).
+
+| Redaction metric (60 held-out messages) | Before | Now |
+|---|---:|---:|
+| Sensitive values caught (recall) | 19/47 (40%) | **44/47 (94%)** |
+| Redactions that were right (precision) | 19/20 (95%) | **44/44 (100%)** |
+| Harmless values kept | 28/28 | 28/28 |
+
 Load test (Phase 9; offline stand-in for the AI at 0.4 s per call, real Postgres and Redis):
 20 simultaneous users, 100% answered, analysis p50 3.1 s. At 60 users, 99% were answered, the
 excess waited for one of 8 analysis slots, and `/health` stayed under 60 ms.
@@ -197,6 +207,9 @@ excess waited for one of 8 analysis slots, and `/health` stayed under 60 ms.
   Romanised Hinglish to English). With Hindi selected, the explanation is in Hindi but some
   red-flag titles still come out in English. No Hindi call recording has been tested yet.
   Recovery drafts are always in English.
+- **Redaction can miss things.** It works by patterns: a code with no word like "OTP" in front of
+  it can get through. Names, addresses, passwords, passport and voter ID numbers aren't covered.
+  Screenshots and recordings go to Groq before their text can be redacted.
 - **Link checks see only known threats.** A brand-new scam site is on no blocklist; Kavach says
   so explicitly and never presents a clean lookup as "safe".
 - **Not deployed yet,** and not tested on a real low-end Android phone (only phone-sized

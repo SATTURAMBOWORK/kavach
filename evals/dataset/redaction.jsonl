@@ -1,0 +1,119 @@
+{"id": "rd001", "split": "dev", "lang": "en", "text": "Your OTP is {{otp|482913}}. Do not share it."}
+{"id": "rd002", "split": "dev", "lang": "en", "text": "OTP for your transaction is {{otp|482913}}. Valid for 10 minutes."}
+{"id": "rd003", "split": "dev", "lang": "en", "text": "OTP for txn of Rs {{keep|2,499.00}} at FLIPKART is {{otp|731904}}. Never share it."}
+{"id": "rd004", "split": "dev", "lang": "en", "text": "{{otp|604718}} is your OTP to log in to net banking."}
+{"id": "rd005", "split": "dev", "lang": "en", "text": "Use {{otp|359012}} as your one time password to add a beneficiary."}
+{"id": "rd006", "split": "dev", "lang": "en", "text": "He asked me for the verification code and I told him {{otp|6120}}."}
+{"id": "rd007", "split": "dev", "lang": "en", "text": "Your OTP: {{otp|482 913}}"}
+{"id": "rd008", "split": "dev", "lang": "en", "text": "G-{{otp|508221}} is your Google verification code."}
+{"id": "rd009", "split": "dev", "lang": "en", "text": "I entered my UPI PIN {{otp|4821}} on his link."}
+{"id": "rd010", "split": "dev", "lang": "en", "text": "My ATM pin was {{otp|7390}} and they used it."}
+{"id": "rd011", "split": "dev", "lang": "en", "text": "He wanted the CVV number, it is {{otp|417}}."}
+{"id": "rd012", "split": "dev", "lang": "en", "text": "{{otp|915530}} is the SECRET OTP for your card purchase."}
+{"id": "rd013", "split": "dev", "lang": "hinglish", "text": "bhai otp {{otp|7781}} bhej do"}
+{"id": "rd014", "split": "dev", "lang": "hinglish", "text": "{{otp|662104}} aapka OTP hai, kisi ko mat batana"}
+{"id": "rd015", "split": "dev", "lang": "hinglish", "text": "Maine usko OTP bata diya {{otp|330917}} aur paise kat gaye"}
+{"id": "rd016", "split": "dev", "lang": "hinglish", "text": "mera upi pin {{otp|2580}} hai, usne pucha tha"}
+{"id": "rd017", "split": "dev", "lang": "hi", "text": "आपका ओटीपी {{otp|552190}} है"}
+{"id": "rd018", "split": "dev", "lang": "hi", "text": "{{otp|884210}} आपका ओटीपी है। किसी को न बताएं।"}
+{"id": "rd019", "split": "dev", "lang": "hi", "text": "लेनदेन के लिए आपका ओटीपी {{otp|४७१८२६}} है।"}
+{"id": "rd020", "split": "dev", "lang": "hi", "text": "मैंने अपना पिन {{otp|3961}} बता दिया"}
+{"id": "rd021", "split": "dev", "lang": "en", "text": "Card {{card_number|4111 1111 1111 1111}} has been blocked"}
+{"id": "rd022", "split": "dev", "lang": "en", "text": "My card is {{card_number|4111 1111 1111 1111}} {{keep|12/27}}, they took it."}
+{"id": "rd023", "split": "dev", "lang": "en", "text": "Card number {{card_number|5555555555554444}} CVV {{otp|882}}"}
+{"id": "rd024", "split": "dev", "lang": "en", "text": "They have {{card_number|5555-5555-5555-4444}} and my name."}
+{"id": "rd025", "split": "dev", "lang": "en", "text": "Amex card {{card_number|378282246310005}} was charged"}
+{"id": "rd026", "split": "dev", "lang": "en", "text": "My debit card number is {{card_number|4111 1111 1111 1112}} (I may have typed it wrong)"}
+{"id": "rd027", "split": "dev", "lang": "hinglish", "text": "mera card number {{card_number|6521000000001237}} hai, block karwa do"}
+{"id": "rd028", "split": "dev", "lang": "hi", "text": "मेरा कार्ड नंबर {{card_number|४१११११११११११११११}} है"}
+{"id": "rd029", "split": "dev", "lang": "en", "text": "My number is {{aadhaar|2345 6789 0124}}"}
+{"id": "rd030", "split": "dev", "lang": "en", "text": "Aadhaar: {{aadhaar|345678901238}}"}
+{"id": "rd031", "split": "dev", "lang": "en", "text": "I sent my Aadhaar number {{aadhaar|456789012342}} on WhatsApp"}
+{"id": "rd032", "split": "dev", "lang": "hinglish", "text": "mera aadhar card no {{aadhaar|567890123458}} unke paas hai"}
+{"id": "rd033", "split": "dev", "lang": "hi", "text": "मेरा आधार नंबर {{aadhaar|2345-6789-0124}} है"}
+{"id": "rd034", "split": "dev", "lang": "hi", "text": "आधार संख्या {{aadhaar|३४५६७८९०१२३८}} भेजी थी"}
+{"id": "rd035", "split": "dev", "lang": "en", "text": "Transfer from A/c no {{account_number|123456789012}} done"}
+{"id": "rd036", "split": "dev", "lang": "en", "text": "My account number is {{account_number|50100234567891}}, please check."}
+{"id": "rd037", "split": "dev", "lang": "en", "text": "Savings account with SBI: {{account_number|30987654321}}"}
+{"id": "rd038", "split": "dev", "lang": "en", "text": "Acc no. {{account_number|004501567890}}"}
+{"id": "rd039", "split": "dev", "lang": "hinglish", "text": "mera khata number {{account_number|917010045678123}} hai"}
+{"id": "rd040", "split": "dev", "lang": "hi", "text": "मेरा खाता संख्या {{account_number|32109876543}} है"}
+{"id": "rd041", "split": "dev", "lang": "en", "text": "My PAN is {{pan|ABCPK1234L}}"}
+{"id": "rd042", "split": "dev", "lang": "en", "text": "I shared pan card {{pan|bnzpr5678q}} with the agent"}
+{"id": "rd043", "split": "dev", "lang": "hi", "text": "मेरा पैन नंबर {{pan|AFGPS4321M}} है"}
+{"id": "rd044", "split": "dev", "lang": "en", "text": "Call {{keep|+91 98765 43210}} or visit {{keep|sbi-kyc.in}}, PIN code {{keep|110001}}, pay to {{keep|x@ybl}}"}
+{"id": "rd045", "split": "dev", "lang": "en", "text": "Never share your OTP with anyone. Report fraud at {{keep|1930}}."}
+{"id": "rd046", "split": "dev", "lang": "en", "text": "Send the OTP to {{keep|9876543210}} now or your account will be blocked."}
+{"id": "rd047", "split": "dev", "lang": "en", "text": "Rs {{keep|500}} debited from A/c {{keep|XX1234}}. UPI Ref {{keep|423456789012}}"}
+{"id": "rd048", "split": "dev", "lang": "en", "text": "Share OTP to receive refund of Rs {{keep|4999}} today."}
+{"id": "rd049", "split": "dev", "lang": "en", "text": "Ref {{keep|1234567812345678}}"}
+{"id": "rd050", "split": "dev", "lang": "en", "text": "Your account will be closed. Call toll free {{keep|1800 123 4567}}."}
+{"id": "rd051", "split": "dev", "lang": "en", "text": "Money was sent on {{keep|12-11-2026}}, UTR {{keep|631245908712}}, account was opened in {{keep|2019}}."}
+{"id": "rd052", "split": "dev", "lang": "en", "text": "Open {{keep|https://kyc-help.in/verify/ABCPK1234L}} to update PAN"}
+{"id": "rd053", "split": "dev", "lang": "en", "text": "Seller GSTIN {{keep|27ABCPK1234L1Z5}}, invoice {{keep|INV20461}}"}
+{"id": "rd054", "split": "dev", "lang": "en", "text": "Got error code {{keep|404}} on the page, IFSC code {{keep|SBIN0001234}}"}
+{"id": "rd055", "split": "dev", "lang": "hinglish", "text": "OTP mat batana, pehle {{keep|9123456780}} pe call karo"}
+{"id": "rd056", "split": "dev", "lang": "hinglish", "text": "OTP dene ke baad {{keep|25000}} rupees kat gaye"}
+{"id": "rd057", "split": "dev", "lang": "hi", "text": "ओटीपी किसी को न बताएं। {{keep|1930}} पर कॉल करें।"}
+{"id": "rd058", "split": "dev", "lang": "hi", "text": "ओटीपी बताने के बाद ₹{{keep|15000}} कट गए"}
+{"id": "rd059", "split": "dev", "lang": "hi", "text": "मेरे खाते से ₹{{keep|49,999}} कट गए, UTR {{keep|512398760441}}"}
+{"id": "rd060", "split": "heldout", "lang": "en", "text": "Dear customer, {{otp|190427}} is your one-time password for KYC."}
+{"id": "rd061", "split": "heldout", "lang": "en", "text": "OTP to approve payment of INR {{keep|18,750}} on card {{keep|XX4471}} is {{otp|286605}}."}
+{"id": "rd062", "split": "heldout", "lang": "en", "text": "The OTP for registering your device on the bank app is {{otp|740163}}."}
+{"id": "rd063", "split": "heldout", "lang": "en", "text": "Your login code is {{otp|93714}}."}
+{"id": "rd064", "split": "heldout", "lang": "en", "text": "Enter {{otp|617382}} to verify your WhatsApp number."}
+{"id": "rd065", "split": "heldout", "lang": "en", "text": "The OTP I gave the caller was {{otp|853 016}}"}
+{"id": "rd066", "split": "heldout", "lang": "en", "text": "OTP no. {{otp|209485}}"}
+{"id": "rd067", "split": "heldout", "lang": "en", "text": "I told the man my MPIN, which is {{otp|6047}}."}
+{"id": "rd068", "split": "heldout", "lang": "en", "text": "Please use OTP {{otp|448170}} to complete your purchase."}
+{"id": "rd069", "split": "heldout", "lang": "en", "text": "The six digit number I got by SMS and read out was {{otp|375926}}."}
+{"id": "rd070", "split": "heldout", "lang": "en", "text": "cvv: {{otp|309}}"}
+{"id": "rd071", "split": "heldout", "lang": "hinglish", "text": "aapka login ke liye OTP hai {{otp|558013}}"}
+{"id": "rd072", "split": "heldout", "lang": "hinglish", "text": "{{otp|4471}} ye OTP aaya tha, maine bata diya"}
+{"id": "rd073", "split": "heldout", "lang": "hinglish", "text": "usne ATM ka pin manga to maine {{otp|8265}} bol diya"}
+{"id": "rd074", "split": "heldout", "lang": "hinglish", "text": "OTP number tha {{otp|920746}}"}
+{"id": "rd075", "split": "heldout", "lang": "hi", "text": "आपके लॉगिन के लिए ओटीपी {{otp|603918}} है"}
+{"id": "rd076", "split": "heldout", "lang": "hi", "text": "{{otp|७२५५०४}} आपका ओटीपी है"}
+{"id": "rd077", "split": "heldout", "lang": "hi", "text": "मेरा यूपीआई पिन {{otp|1947}} है"}
+{"id": "rd078", "split": "heldout", "lang": "hi", "text": "मेरे कार्ड का सीवीवी {{otp|652}} है"}
+{"id": "rd079", "split": "heldout", "lang": "en", "text": "I typed {{card_number|4012 8888 8888 1881}} exp {{keep|09/28}} cvv {{otp|741}}"}
+{"id": "rd080", "split": "heldout", "lang": "en", "text": "{{card_number|5105 1051 0510 5100}} {{otp|318}} was what I entered"}
+{"id": "rd081", "split": "heldout", "lang": "en", "text": "My credit card no: {{card_number|5105105105105101}}"}
+{"id": "rd082", "split": "heldout", "lang": "en", "text": "RuPay card {{card_number|6082-0000-0000-4562}} stolen"}
+{"id": "rd083", "split": "heldout", "lang": "en", "text": "They now have {{card_number|4012888888881881}}"}
+{"id": "rd084", "split": "heldout", "lang": "hinglish", "text": "card number {{card_number|6082 0000 0000 4562}} aur expiry {{keep|05/29}} de diya"}
+{"id": "rd085", "split": "heldout", "lang": "hi", "text": "कार्ड नंबर {{card_number|5105105105105100}} उन्हें दे दिया"}
+{"id": "rd086", "split": "heldout", "lang": "hi", "text": "मेरा डेबिट कार्ड {{card_number|४०१२ ८८८८ ८८८८ १८८१}} है"}
+{"id": "rd087", "split": "heldout", "lang": "en", "text": "My UID is {{aadhaar|678901234560}}"}
+{"id": "rd088", "split": "heldout", "lang": "en", "text": "Photo shows {{aadhaar|7890 1234 5674}}"}
+{"id": "rd089", "split": "heldout", "lang": "en", "text": "Aadhaar card number: {{aadhaar|2987 6543 2102}}"}
+{"id": "rd090", "split": "heldout", "lang": "hinglish", "text": "aadhaar {{aadhaar|387654321095}} maine bhej diya"}
+{"id": "rd091", "split": "heldout", "lang": "hi", "text": "आधार कार्ड {{aadhaar|298765432101}} की फोटो भेजी"}
+{"id": "rd092", "split": "heldout", "lang": "hi", "text": "मेरा आधार {{aadhaar|३८७६ ५४३२ १०९५}} है"}
+{"id": "rd093", "split": "heldout", "lang": "en", "text": "Bank account: {{account_number|20345678901}}"}
+{"id": "rd094", "split": "heldout", "lang": "en", "text": "The account number they debited was {{account_number|65890123456}}"}
+{"id": "rd095", "split": "heldout", "lang": "en", "text": "A/C NO - {{account_number|0045 0156 7890 12}}"}
+{"id": "rd096", "split": "heldout", "lang": "en", "text": "Money left my HDFC Bank account {{account_number|50100998877665}}"}
+{"id": "rd097", "split": "heldout", "lang": "hinglish", "text": "mera account no hai {{account_number|31876500921}}"}
+{"id": "rd098", "split": "heldout", "lang": "hinglish", "text": "khaata no. {{account_number|914020033445566}}"}
+{"id": "rd099", "split": "heldout", "lang": "hi", "text": "खाता नंबर: {{account_number|40123456789}}"}
+{"id": "rd100", "split": "heldout", "lang": "hi", "text": "मेरा बैंक खाता {{account_number|38112233445}} है"}
+{"id": "rd101", "split": "heldout", "lang": "en", "text": "PAN number: {{pan|CKLPM6789N}}"}
+{"id": "rd102", "split": "heldout", "lang": "en", "text": "They asked for my PAN, so I sent {{pan|DRTPB2468C}}."}
+{"id": "rd103", "split": "heldout", "lang": "hinglish", "text": "pan card no {{pan|ehjpv1357d}} de diya"}
+{"id": "rd104", "split": "heldout", "lang": "hi", "text": "पैन कार्ड {{pan|GQWPD8642A}} भेज दिया"}
+{"id": "rd105", "split": "heldout", "lang": "en", "text": "We will never ask for your OTP or PIN. Helpline {{keep|1800 209 8888}}."}
+{"id": "rd106", "split": "heldout", "lang": "en", "text": "Share the OTP and get cashback of {{keep|5000}} rupees"}
+{"id": "rd107", "split": "heldout", "lang": "en", "text": "After I gave the OTP, Rs. {{keep|32000}} was gone by {{keep|2026}}."}
+{"id": "rd108", "split": "heldout", "lang": "en", "text": "WhatsApp the code to {{keep|+92 300 1234567}}"}
+{"id": "rd109", "split": "heldout", "lang": "en", "text": "Deliver to {{keep|560034}}, order {{keep|40871265}}, tracking {{keep|EE123456789IN}}"}
+{"id": "rd110", "split": "heldout", "lang": "en", "text": "Use promo code {{keep|SAVE500}} at {{keep|https://shop-deals.in/p/482913}}"}
+{"id": "rd111", "split": "heldout", "lang": "en", "text": "My account was debited, transaction ID {{keep|T2611291045123456}}"}
+{"id": "rd112", "split": "heldout", "lang": "en", "text": "UPI transaction {{keep|609812345671}} failed, pay again to {{keep|refund.kyc@okaxis}}"}
+{"id": "rd113", "split": "heldout", "lang": "en", "text": "Electricity consumer number {{keep|1002345678}}, pay Rs {{keep|1250}} today"}
+{"id": "rd114", "split": "heldout", "lang": "en", "text": "Your OTP expires at {{keep|10:45}}. Ticket {{keep|778812}} has been raised."}
+{"id": "rd115", "split": "heldout", "lang": "hinglish", "text": "OTP share karne par {{keep|10000}} ka inaam milega"}
+{"id": "rd116", "split": "heldout", "lang": "hinglish", "text": "pin code {{keep|400001}}, phone {{keep|8765432109}}"}
+{"id": "rd117", "split": "heldout", "lang": "hi", "text": "अपना ओटीपी {{keep|9988776655}} पर भेजें"}
+{"id": "rd118", "split": "heldout", "lang": "hi", "text": "खाता बंद हो जाएगा, {{keep|9876501234}} पर कॉल करें"}
+{"id": "rd119", "split": "heldout", "lang": "hi", "text": "पिन कोड {{keep|226001}}, राशि ₹{{keep|7500}}"}
