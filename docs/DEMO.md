@@ -16,7 +16,7 @@ docker compose exec api python -m app.rag.ingest   # knowledge base, once
 
 ## 1. A fake KYC message → SCAM (about 1 min)
 
-Paste and press **Check it**:
+On the home screen press **Check now**, then paste and press **Check it**:
 
 ```
 Dear customer, your SBI YONO account will be blocked today. Update PAN/KYC immediately at http://sbi-yono-kyc-update.com or call 9876543210
@@ -69,7 +69,7 @@ open are only those in the message, so a scam can't send it anywhere else.
 
 ## 4. A screenshot (45 s)
 
-**Add screenshot** → `evals/dataset/media/fake_payment.png`, note "A buyer sent me this" →
+On the check screen: **Add screenshot** → `evals/dataset/media/fake_payment.png`, note "A buyer sent me this" →
 **Check it**.
 
 Point out: Kavach read the image ("Reading your file") and noticed the payment "success" screen
@@ -79,7 +79,7 @@ stored, and it is re-encoded first, which strips location data.
 ## 5. Hindi and a call recording (45 s)
 
 1. Press **हिंदी** at the top. The whole app switches language.
-2. **Add call recording** → `evals/dataset/media/scam_call.wav` → **Check it**.
+2. On the check screen, **Add call recording** → `evals/dataset/media/scam_call.wav` → **Check it**.
 
 Point out: the recording (in English) is transcribed and checked like a message, about 10
 seconds in all. Whisper detects the spoken language by itself, while the answer comes in the

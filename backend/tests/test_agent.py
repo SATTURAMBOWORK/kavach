@@ -109,7 +109,6 @@ def _verdict_from_tools(system: str, user: str) -> dict:
 async def test_full_analyse_flow(make_ctx):
     llm = FakeLLM(
         {
-            "IntentDecision": {"intent": "analyse"},
             "PressureAnalysis": {"tactics": [{"tactic": "urgency", "quote": "within 24 hours"}]},
             "VerdictDraft": _verdict_from_tools,
             "Explanation": {"explanation": "This is a scam. Do not click the link."},
@@ -119,7 +118,6 @@ async def test_full_analyse_flow(make_ctx):
     inp = normalise_text("Dear SBI user, update KYC within 24 hours: bit.ly/kyc123")
     out = await analyzer.run(inp)
 
-    assert out.intent == "analyse"
     assert out.verdict.label == "scam"
     assert len(out.verdict.red_flags) == 2
     names = [r.tool for r in out.results]
@@ -134,7 +132,6 @@ async def test_full_analyse_flow(make_ctx):
 async def test_tool_budget_is_enforced(make_ctx):
     llm = FakeLLM(
         {
-            "IntentDecision": {"intent": "analyse"},
             "PressureAnalysis": {"tactics": []},
             "VerdictDraft": {
                 "label": "unsure",
@@ -165,7 +162,6 @@ async def test_tool_crash_becomes_failed_result(make_ctx, monkeypatch):
     monkeypatch.setattr(lookalike, "check_lookalike_domain", boom)
     llm = FakeLLM(
         {
-            "IntentDecision": {"intent": "analyse"},
             "PressureAnalysis": {"tactics": []},
             "VerdictDraft": {
                 "label": "unsure",
@@ -215,7 +211,6 @@ async def test_knowledge_base_results_reach_the_verdict_step(make_ctx):
 
     llm = FakeLLM(
         {
-            "IntentDecision": {"intent": "analyse"},
             "PressureAnalysis": {"tactics": []},
             "VerdictDraft": {
                 "label": "unsure",
@@ -244,7 +239,6 @@ async def test_knowledge_base_failure_does_not_break_analysis(make_ctx):
 
     llm = FakeLLM(
         {
-            "IntentDecision": {"intent": "analyse"},
             "PressureAnalysis": {"tactics": []},
             "VerdictDraft": {
                 "label": "unsure",
@@ -261,14 +255,31 @@ async def test_knowledge_base_failure_does_not_break_analysis(make_ctx):
     assert out.verdict.label == "unsure"
 
 
-async def test_recovery_intent_skips_the_scam_verdict(make_ctx):
-    """'I already lost money' must never be answered with 'this looks safe'."""
-    llm = FakeLLM({"IntentDecision": {"intent": "recovery"}})
-    out = await Analyzer(make_ctx(llm=llm)).run(
-        normalise_text("I shared my OTP with a caller and Rs 15,000 got debited")
+def test_graph_has_six_nodes_and_starts_with_the_checks(make_ctx):
+    graph = Analyzer(make_ctx()).graph.get_graph()
+    assert set(graph.nodes) - {"__start__", "__end__"} == {
+        "plan_checks", "run_tools", "retrieve_patterns", "decide_verdict", "investigate", "explain",
+    }  # fmt: skip
+    assert [e.target for e in graph.edges if e.source == "__start__"] == ["plan_checks"]
+
+
+async def test_a_message_that_mentions_a_loss_still_gets_every_check(make_ctx):
+    """No wording can skip the checks: a lookalike link still rules out "likely safe"."""
+    llm = FakeLLM(
+        {
+            "PressureAnalysis": {"tactics": []},
+            "VerdictDraft": {
+                "label": "likely_safe",
+                "confidence": 0.9,
+                "scam_type": None,
+                "red_flags": [],
+                "what_to_do": [],
+            },
+            "Explanation": {"explanation": "Be careful."},
+        }
     )
-    assert out.intent == "recovery"
-    assert out.verdict.label != "likely_safe"
-    assert "1930" in out.verdict.what_to_do[0] and "1930" in out.explanation
-    assert out.results == []
-    assert [c[0] for c in llm.calls] == ["IntentDecision"]  # no tools or verdict call
+    out = await Analyzer(make_ctx(lambda r: httpx.Response(404), llm=llm)).run(
+        normalise_text("I shared my OTP and lost Rs 15,000 at sbi-kyc-update.in")
+    )
+    assert {"detect_pressure_tactics", "check_lookalike_domain"} <= {r.tool for r in out.results}
+    assert out.verdict.label == "suspicious"

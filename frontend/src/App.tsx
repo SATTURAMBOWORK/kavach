@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { analyzeStream, type AnalyzeInput } from "./api";
+import { Check } from "./Check";
 import { Home } from "./Home";
 import { Recovery, type RecoverySeed } from "./Recovery";
 import { Result, type Analysis } from "./Result";
 import { SettingsProvider, store, useSettings } from "./settings";
 import { Icon } from "./ui";
 
-type ViewName = "home" | "result" | "recovery";
+type ViewName = "home" | "check" | "result" | "recovery";
 
 /** Screens are history entries, so the phone's back button goes back a screen. */
 function useNavigation() {
@@ -31,7 +32,7 @@ function Shell() {
   const { view, go } = useNavigation();
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [lastInput, setLastInput] = useState<AnalyzeInput | null>(null);
-  const [homeText, setHomeText] = useState(""); // kept when going back, cleared on "check another"
+  const [checkText, setCheckText] = useState(""); // kept when going back, cleared on "check another"
   const [seed, setSeed] = useState<RecoverySeed | null>(null);
   const [savedCase, setSavedCase] = useState(() => store.get("recoveryCase"));
   const running = useRef<AbortController | null>(null);
@@ -41,7 +42,7 @@ function Shell() {
     const controller = new AbortController();
     running.current = controller;
     setLastInput(input);
-    setHomeText(input.text);
+    setCheckText(input.text);
     const update = (fn: (a: Analysis) => Analysis) =>
       !controller.signal.aborted && setAnalysis((a) => (a ? fn(a) : a));
     setAnalysis({
@@ -73,18 +74,13 @@ function Shell() {
     go("recovery");
   };
 
-  const fromResult = () => {
-    const r = analysis?.response;
-    const said = lastInput?.text ?? "";
-    // "I already lost money" typed into the main box is a description; anything else is the
-    // scam message they received.
+  const fromResult = () =>
     startRecovery({
-      caseId: r?.case_id ?? null,
-      description: r?.intent === "recovery" ? said : "",
-      message: r?.intent === "recovery" ? "" : said,
+      caseId: analysis?.response?.case_id ?? null,
+      description: "",
+      message: lastInput?.text ?? "",
       resume: false,
     });
-  };
 
   const saveCase = (id: string | null) => {
     store.set("recoveryCase", id);
@@ -135,10 +131,9 @@ function Shell() {
       <main className="mx-auto max-w-xl px-4 py-6">
         {(view === "home" || (view === "result" && !analysis) || (view === "recovery" && !seed)) && (
           <Home
-            initialText={homeText}
-            onCheck={check}
-            onHelp={(text) =>
-              startRecovery({ caseId: null, description: text, message: "", resume: false })
+            onCheck={() => go("check")}
+            onRecover={() =>
+              startRecovery({ caseId: null, description: "", message: "", resume: false })
             }
             resumeCaseId={savedCase}
             onResume={() =>
@@ -147,13 +142,20 @@ function Shell() {
             }
           />
         )}
+        {view === "check" && (
+          <Check initialText={checkText} onCheck={check} onHome={() => go("home")} />
+        )}
         {view === "result" && analysis && (
           <Result
             analysis={analysis}
             onRetry={() => lastInput && check(lastInput)}
             onHelp={fromResult}
+            onCheckAnother={() => {
+              setCheckText("");
+              go("check");
+            }}
             onHome={() => {
-              setHomeText("");
+              setCheckText("");
               go("home");
             }}
           />

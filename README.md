@@ -7,8 +7,9 @@ money, it walks you through recovery and drafts your complaint.
 
 > Kavach helps you judge risk; it isn't the police or your bank. In an emergency call **1930**.
 
-Built for ordinary people, especially parents and elderly users: one big input box, a verdict
-"stamped" on the result, large tap targets, a Hindi switch, and a Call 1930 bar on every screen.
+Built for ordinary people, especially parents and elderly users: two clear choices on the
+home screen (check something, or get help after losing money), a verdict "stamped" on the result,
+large tap targets, a Hindi switch, and a Call 1930 bar on every screen.
 
 **Status:** all ten build phases are done except deployment. Progress, test notes and every change
 from the plan are in [PHASES.md](PHASES.md); the original plan is in
@@ -48,14 +49,13 @@ flowchart LR
 
     subgraph Agent["Analysis agent (LangGraph)"]
         direction LR
-        I[classify intent] --> P["plan checks<br/>(rules)"] --> T[run tools] --> K["search advisories<br/>(hybrid + rerank)"] --> V["decide verdict<br/>+ code-enforced rules"] --> E[explain]
+        P["plan checks<br/>(rules)"] --> T[run tools] --> K["search advisories<br/>(hybrid + rerank)"] --> V["decide verdict<br/>+ code-enforced rules"] --> E[explain]
         V -->|not confident| X["investigate<br/>(agent picks checks)"]
         X -->|new evidence, once| V
-        I -->|already lost money| R[urgent steps]
     end
 
-    API --> Agent
-    API --> REC["Recovery mode<br/>questions, drafts, PDF"]
+    API -->|check something| Agent
+    API -->|already lost money| REC["Recovery mode<br/>questions, drafts, PDF"]
     Agent --> LLM["Groq<br/>gpt-oss-120b, vision, Whisper"]
     T --> EXT["RDAP, redirects,<br/>VirusTotal / URLhaus / Safe Browsing"]
     T --> PG[("Postgres + pgvector<br/>advisories, reports, cases")]
@@ -72,9 +72,9 @@ What happens to one message:
 input ─► (screenshot: vision model reads it │ recording: Whisper transcribes it)
       ─► redact OTPs, card, account, Aadhaar and PAN numbers
       ─► extract links, phone numbers, UPI IDs, amounts, organisations
-      ─► classify_intent ─► plan_checks ─► run_tools ─► search advisories ─► decide_verdict ─► explain
-                                                                      │  not confident ▲
-                                                                      └─► investigate ─┘ (once)
+      ─► plan_checks ─► run_tools ─► search advisories ─► decide_verdict ─► explain
+                                                    │  not confident ▲
+                                                    └─► investigate ─┘ (once)
 ```
 
 | Check | What it finds |
@@ -196,11 +196,15 @@ excess waited for one of 8 analysis slots, and `/health` stayed under 60 ms.
 
 ## Limitations (honest)
 
-- **The eval numbers predate Phases 6 and 9 and the reranker/investigation step.** Link/number/UPI reputation, the injection
+- **The eval numbers predate Phases 6 and 9, the reranker/investigation step and the removal of
+  the intent-routing model call.** Link/number/UPI reputation, the injection
   backstop and the RBI and I4C advisories were added after the last full run, and a re-run needs
   about 250k tokens (more than one free day). The new advisories are broad: genuine bank SMS now
   look similar to them, so the false-alarm rate must be re-measured (the reranker halves how
   often they are shown, see above). Investigation adds about 2 model calls to unconfident cases.
+- **Checking and recovery are separate choices.** If someone describes their own loss on the check
+  screen, it is judged like any other message and can come out "likely safe". Every result has a
+  button to recovery, and the Call 1930 bar is always on screen.
 - **Opening a link contacts the scammer's server** (from Kavach's server, never the user's
   phone, and without the link's tracking parameters). Turn it off with
   `INVESTIGATE_ENABLED=false`.

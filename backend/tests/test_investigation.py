@@ -132,7 +132,6 @@ def llm_for(first, second=None, plan=None, verdicts=None):
         return first if len(verdicts) == 1 else (second or first)
 
     return FakeLLM({
-        "IntentDecision": {"intent": "analyse"},
         "PressureAnalysis": {"tactics": []},
         "VerdictDraft": verdict,
         "Explanation": {"explanation": "Explained."},

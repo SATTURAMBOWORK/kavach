@@ -24,7 +24,6 @@ class StubAnalyzer:
         self.inputs.append(inp)
         self.prior.append(prior_results)
         return AnalysisResult(
-            intent="analyse",
             verdict=Verdict(
                 label="suspicious",
                 confidence=0.7,
@@ -54,7 +53,7 @@ async def test_analyze_text(client):
     assert resp.status_code == 200
     body = resp.json()
     assert body["verdict"]["label"] == "suspicious"
-    assert body["intent"] == "analyse"
+    assert "intent" not in body
     assert body["checks"][0]["tool"] == "check_lookalike_domain"
     assert "case_id" in body
     # The agent only ever sees the redacted text.

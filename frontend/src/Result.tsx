@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { errorKey, type AnalyzeResponse, type Check, type Label, type Step } from "./api";
 import { checkName, scamTypeName, type StringKey } from "./i18n";
 import { useSettings } from "./settings";
-import { Button, ErrorNote, Icon, LinkButton } from "./ui";
+import { Button, ErrorNote, Icon } from "./ui";
 
 export type Analysis = {
   status: "working" | "done" | "error";
@@ -25,11 +25,13 @@ export function Result({
   analysis,
   onRetry,
   onHelp,
+  onCheckAnother,
   onHome,
 }: {
   analysis: Analysis;
   onRetry: () => void;
   onHelp: () => void;
+  onCheckAnother: () => void;
   onHome: () => void;
 }) {
   const { t } = useSettings();
@@ -56,26 +58,6 @@ export function Result({
       {analysis.explanation}
     </p>
   );
-
-  if (response.intent === "recovery") {
-    return (
-      <div className="flex flex-col gap-6">
-        <h1 className="text-[1.75rem] leading-tight font-extrabold text-scam">
-          {t("recoveryIntentTitle")}
-        </h1>
-        {explanation}
-        <StepsList title={t("whatToDo")} steps={verdict.what_to_do} />
-        <LinkButton href="tel:1930" variant="urgent">
-          <Icon name="phone" />
-          {t("call1930")}
-        </LinkButton>
-        <Button onClick={onHelp}>{t("startRecovery")}</Button>
-        <Button variant="quiet" onClick={onHome} className="self-start">
-          {t("checkAnother")}
-        </Button>
-      </div>
-    );
-  }
 
   const stamp = STAMP[verdict.label];
   const warn = verdict.label !== "likely_safe";
@@ -154,12 +136,11 @@ export function Result({
       )}
 
       <div className="flex flex-col gap-3 border-t-2 border-mist pt-6">
-        {warn && (
-          <Button variant="danger" onClick={onHelp}>
-            {t("alreadyPaid")}
-          </Button>
-        )}
-        <Button variant="secondary" onClick={onHome}>
+        {/* Always shown, even for "looks safe": it's the way to recovery from here. */}
+        <Button variant="danger" onClick={onHelp}>
+          {t("alreadyPaid")}
+        </Button>
+        <Button variant="secondary" onClick={onCheckAnother}>
           {t("checkAnother")}
         </Button>
       </div>

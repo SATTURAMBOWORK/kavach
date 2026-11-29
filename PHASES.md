@@ -260,6 +260,12 @@ in `.env` (see `.env.example`). Any provider without a key is skipped.
 >   recovery falls back to rules immediately.
 > - Server error messages were English in the Hindi app; the app now shows its own translations.
 >
+> **Changed on 2026-11-29:** the home screen now has two sections, "Check something suspicious"
+> and "Already lost money or shared an OTP?", and each opens its own screen. The user's choice
+> replaced the AI intent router, so the analysis graph has 6 nodes (`classify_intent` and
+> `recovery_handoff` are gone) and `/analyze` no longer returns `intent`. Every result now has a
+> button to recovery.
+>
 > **Not done:** no dark mode (one high-contrast light theme); the Docker frontend still runs
 > the Vite dev server (a production build and hosting are Phase 10); not yet tried on a real
 > low-end Android phone.

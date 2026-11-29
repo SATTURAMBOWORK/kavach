@@ -21,7 +21,6 @@ export type Check = { tool: string; input: string; ok: boolean; summary: string 
 
 export type AnalyzeResponse = {
   case_id: string;
-  intent: "analyse" | "recovery";
   verdict: Verdict;
   explanation: string;
   checks: Check[];

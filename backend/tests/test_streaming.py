@@ -114,7 +114,6 @@ _VERDICT = {
 async def test_analyzer_stream_reports_steps_verdict_then_explanation(make_ctx):
     llm = StreamingFakeLLM(
         {
-            "IntentDecision": {"intent": "analyse"},
             "PressureAnalysis": {"tactics": []},
             "VerdictDraft": _VERDICT,
         },
@@ -123,7 +122,7 @@ async def test_analyzer_stream_reports_steps_verdict_then_explanation(make_ctx):
     events = [e async for e in Analyzer(make_ctx(llm=llm)).stream(normalise_text("hello"))]
     kinds = [e.kind for e in events]
     assert kinds.index("verdict") < kinds.index("explanation_delta") < kinds.index("done")
-    assert [e.step for e in events if e.kind == "step"][:2] == ["classify_intent", "plan_checks"]
+    assert [e.step for e in events if e.kind == "step"][:2] == ["plan_checks", "run_tools"]
     verdict = next(e for e in events if e.kind == "verdict").result
     assert verdict.verdict.label == "likely_safe" and verdict.explanation == ""
     assert events[-1].result.explanation == "Looks fine."
@@ -133,7 +132,6 @@ async def test_analyzer_stream_reports_steps_verdict_then_explanation(make_ctx):
 async def test_stream_falls_back_to_json_when_streaming_fails(make_ctx):
     llm = StreamingFakeLLM(
         {
-            "IntentDecision": {"intent": "analyse"},
             "PressureAnalysis": {"tactics": []},
             "VerdictDraft": _VERDICT,
             "Explanation": {"explanation": "From the JSON call."},
@@ -148,7 +146,6 @@ async def test_run_does_not_stream(make_ctx):
     """Evals use run(); its requests (and their cache) must not change."""
     llm = StreamingFakeLLM(
         {
-            "IntentDecision": {"intent": "analyse"},
             "PressureAnalysis": {"tactics": []},
             "VerdictDraft": _VERDICT,
             "Explanation": {"explanation": "JSON."},
@@ -169,7 +166,6 @@ class StubStreamingAnalyzer:
 
     async def stream(self, inp, prior_results=None):
         result = AnalysisResult(
-            intent="analyse",
             verdict=Verdict(
                 label="scam",
                 confidence=0.9,
@@ -181,7 +177,7 @@ class StubStreamingAnalyzer:
             explanation="",
             results=[ToolResult(tool="check_lookalike_domain", input="x.in", ok=True, summary="s")],
         )
-        yield AnalysisEvent("step", step="classify_intent")
+        yield AnalysisEvent("step", step="plan_checks")
         if self.fail:
             raise self.fail
         yield AnalysisEvent("verdict", result=result)

@@ -10,8 +10,16 @@ const en = {
   bigText: "Bigger text",
   normalText: "Normal text",
 
-  homeTitle: "Is this a scam?",
-  homeIntro: "Paste a message, link, phone number or UPI ID. Kavach checks it and tells you what to do.",
+  homeTitle: "How can we help?",
+  homeCheckTitle: "Check something suspicious",
+  homeCheckText: "A message, link, call, phone number or UPI ID.",
+  homeCheckButton: "Check now",
+  homeRecoverTitle: "Already lost money or shared an OTP?",
+  homeRecoverText: "Get urgent steps and help with your complaint.",
+  homeRecoverButton: "Get help now",
+
+  checkTitle: "Is this a scam?",
+  checkIntro: "Paste a message, link, phone number or UPI ID. Kavach checks it and tells you what to do.",
   inputLabel: "Message, link, number or UPI ID",
   inputPlaceholder: "Paste it here",
   addScreenshot: "Add screenshot",
@@ -20,8 +28,6 @@ const en = {
   fileTooBig: "This file is too big. The limit is {mb} MB.",
   noteLabel: "Anything to add? (optional)",
   check: "Check it",
-  needHelpTitle: "Already lost money or shared an OTP?",
-  needHelpButton: "Get help now",
   continueRecovery: "Continue your recovery case",
   disclaimer:
     "Kavach helps you judge risk; it isn't the police or your bank. In an emergency call 1930.",
@@ -49,8 +55,6 @@ const en = {
   checkFailed: "could not be checked",
   alreadyPaid: "I already paid or shared details",
   checkAnother: "Check something else",
-  recoveryIntentTitle: "You may need help right now",
-  startRecovery: "Start recovery help",
 
   errorTitle: "That didn't work",
   tryAgain: "Try again",
@@ -109,8 +113,16 @@ const hi: Record<StringKey, string> = {
   bigText: "बड़े अक्षर",
   normalText: "सामान्य अक्षर",
 
-  homeTitle: "क्या यह धोखा है?",
-  homeIntro: "मैसेज, लिंक, फ़ोन नंबर या UPI ID डालें। Kavach जांच करके बताएगा कि क्या करें।",
+  homeTitle: "हम कैसे मदद करें?",
+  homeCheckTitle: "किसी संदिग्ध चीज़ की जांच करें",
+  homeCheckText: "मैसेज, लिंक, कॉल, फ़ोन नंबर या UPI ID।",
+  homeCheckButton: "अभी जांचें",
+  homeRecoverTitle: "पैसे जा चुके हैं या OTP बता दिया?",
+  homeRecoverText: "तुरंत क्या करें जानें और शिकायत में मदद पाएं।",
+  homeRecoverButton: "अभी मदद लें",
+
+  checkTitle: "क्या यह धोखा है?",
+  checkIntro: "मैसेज, लिंक, फ़ोन नंबर या UPI ID डालें। Kavach जांच करके बताएगा कि क्या करें।",
   inputLabel: "मैसेज, लिंक, नंबर या UPI ID",
   inputPlaceholder: "यहां पेस्ट करें",
   addScreenshot: "स्क्रीनशॉट जोड़ें",
@@ -119,8 +131,6 @@ const hi: Record<StringKey, string> = {
   fileTooBig: "यह फ़ाइल बहुत बड़ी है। सीमा {mb} MB है।",
   noteLabel: "कुछ और बताना है? (ज़रूरी नहीं)",
   check: "जांचें",
-  needHelpTitle: "पैसे जा चुके हैं या OTP बता दिया?",
-  needHelpButton: "अभी मदद लें",
   continueRecovery: "अपना रिकवरी केस जारी रखें",
   disclaimer:
     "Kavach जोखिम समझने में मदद करता है; यह पुलिस या आपका बैंक नहीं है। आपात स्थिति में 1930 पर कॉल करें।",
@@ -148,8 +158,6 @@ const hi: Record<StringKey, string> = {
   checkFailed: "जांच नहीं हो पाई",
   alreadyPaid: "मैंने पैसे दे दिए या जानकारी बता दी",
   checkAnother: "कुछ और जांचें",
-  recoveryIntentTitle: "आपको अभी मदद की ज़रूरत हो सकती है",
-  startRecovery: "रिकवरी में मदद शुरू करें",
 
   errorTitle: "यह नहीं हो पाया",
   tryAgain: "फिर से कोशिश करें",

@@ -60,7 +60,7 @@ class Trace:
     status: int | None = None
     # Set by the endpoint: "ok" | "busy" | "timeout" | "error" | "rejected" | "rate_limited"
     outcome: str | None = None
-    meta: dict[str, Any] = field(default_factory=dict)  # e.g. source, label, intent
+    meta: dict[str, Any] = field(default_factory=dict)  # e.g. source, label
     observations: list[Observation] = field(default_factory=list)
     content: bool = False
 
@@ -86,7 +86,7 @@ class Trace:
             "ms": self.ms,
             "tokens_in": tin,
             "tokens_out": tout,
-            **{k: v for k, v in self.meta.items() if k in ("source", "label", "intent")},
+            **{k: v for k, v in self.meta.items() if k in ("source", "label")},
             "steps": [
                 {"kind": o.kind, "name": o.name, "ms": o.ms, "ok": o.ok} for o in self.observations
             ],

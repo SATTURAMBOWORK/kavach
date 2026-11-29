@@ -184,7 +184,6 @@ async def _normalise(
 def _response(case_id: UUID, result: AnalysisResult) -> AnalyzeResponse:
     return AnalyzeResponse(
         case_id=case_id,
-        intent=result.intent,
         verdict=result.verdict,
         explanation=result.explanation,
         checks=[
@@ -200,7 +199,7 @@ def _response(case_id: UUID, result: AnalysisResult) -> AnalyzeResponse:
 
 
 def _log_verdict(case_id: UUID, result: AnalysisResult) -> None:
-    annotate(label=result.verdict.label, intent=result.intent, outcome="ok")
+    annotate(label=result.verdict.label, outcome="ok")
     logger.info(
         "verdict",
         extra={
@@ -269,7 +268,7 @@ def _sse(event: str, data: object) -> str:
 
 # Graph steps reported to the client while it waits.
 _STEPS = {
-    "classify_intent": "checking",
+    "plan_checks": "checking",
     "run_tools": "checked",
     "retrieve_patterns": "advisories",
     "decide_verdict": "verdict",

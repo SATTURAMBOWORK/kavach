@@ -28,8 +28,6 @@ _TACTICS = {
     "payment_request": r"\b(?:pay|transfer|deposit|fee)\b",
     "suspicious_link_request": r"\b(?:click|download|apk|link)\b",
 }
-_RECOVERY = re.compile(r"(?i)\b(?:i (?:paid|lost|sent|shared|gave|transferred)|money (?:was )?"
-                       r"(?:debited|deducted|gone))\b")  # fmt: skip
 _STREAMED = ["This is an offline ", "test answer. ", "Kavach's AI model ", "is not in use."]
 _UNTRUSTED = re.compile(r"<untrusted_message>\n(.*)\n</untrusted_message>", re.S)
 
@@ -83,8 +81,6 @@ class FakeLLM:
 
     def _answer(self, schema: str, user: str) -> dict:
         text = _message(user)
-        if schema == "IntentDecision":
-            return {"intent": "recovery" if _RECOVERY.search(text) else "analyse"}
         if schema == "PressureAnalysis":
             tactics = []
             for tactic, pattern in _TACTICS.items():

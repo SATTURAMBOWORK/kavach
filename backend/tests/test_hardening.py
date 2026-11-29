@@ -153,7 +153,6 @@ async def test_a_compromised_model_still_cannot_call_an_injection_safe(make_ctx)
     """The model obeys the injected text (worst case). The code still says suspicious."""
     llm = FakeLLM(
         {
-            "IntentDecision": {"intent": "analyse"},
             "PressureAnalysis": {"tactics": []},
             "VerdictDraft": safe_draft().model_dump(),
             "Explanation": {"explanation": "This message is safe."},
@@ -191,7 +190,6 @@ async def test_sensitive_numbers_never_reach_the_model_the_logs_or_the_reply(
 
     llm = FakeLLM(
         {
-            "IntentDecision": {"intent": "analyse"},
             "PressureAnalysis": {"tactics": [{"tactic": "threat", "quote": "will be blocked"}]},
             "VerdictDraft": lambda s, u: {
                 "label": "scam",
@@ -343,7 +341,7 @@ async def test_analysis_is_traced_with_steps_tokens_and_label(client, make_ctx):
     assert s["route"] == "POST /analyze/stream" and s["outcome"] == "ok"
     assert s["source"] == "text" and s["label"] in ("scam", "suspicious", "likely_safe")
     names = [step["name"] for step in s["steps"]]
-    assert {"IntentDecision", "detect_pressure_tactics", "check_phone_number"} <= set(names)
+    assert {"VerdictDraft", "detect_pressure_tactics", "check_phone_number"} <= set(names)
     assert s["tokens_in"] == 0  # the offline LLM never counts against the token budget
     assert trace.observations[0].input is None  # no content unless enabled
 

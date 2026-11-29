@@ -11,7 +11,6 @@ SCAM_TYPES = (
     "lottery", "electricity_bill", "sextortion", "loan_app", "fake_customer_care", "other",
 )  # fmt: skip
 Language = Literal["en", "hi"]
-Intent = Literal["analyse", "recovery"]
 
 
 class RedFlag(BaseModel):
@@ -51,7 +50,6 @@ class InvestigationSummary(BaseModel):
 
 class AnalyzeResponse(BaseModel):
     case_id: UUID
-    intent: Intent
     verdict: Verdict
     explanation: str
     checks: list[CheckSummary]

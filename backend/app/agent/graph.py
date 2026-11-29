@@ -1,8 +1,10 @@
 """The analyse flow as a LangGraph graph:
 
-    classify_intent -> plan_checks -> run_tools -> retrieve_patterns -> decide_verdict -> explain
-    classify_intent --(already lost money / shared details)--> recovery_handoff
+    plan_checks -> run_tools -> retrieve_patterns -> decide_verdict -> explain
     decide_verdict --(not confident)--> investigate --(new evidence)--> decide_verdict (once)
+
+People who have already lost money choose recovery mode in the app (see app/recovery), so every
+message that reaches this graph gets the full set of checks.
 
 The first round of checks is chosen by rules from the extracted entities: cheap, predictable,
 and scammer-written text can't talk the agent out of a check. `run_tools` still loops (a short
@@ -30,7 +32,6 @@ from pydantic import BaseModel, Field
 
 from app.agent.prompts import (
     EXPLAIN_SYSTEM,
-    INTENT_SYSTEM,
     INVESTIGATE_SYSTEM,
     VERDICT_SYSTEM,
     wrap_untrusted,
@@ -40,9 +41,7 @@ from app.core.identifiers import url_host
 from app.core.llm import LLMError
 from app.core.redaction import redact
 from app.models.inputs import NormalisedInput
-from app.models.verdict import SCAM_TYPES, Intent, Label, RedFlag, Verdict
-from app.recovery.guidance import immediate_steps
-from app.recovery.models import CaseDetails
+from app.models.verdict import SCAM_TYPES, Label, RedFlag, Verdict
 from app.tools import (
     domain_age,
     expand_url,
@@ -79,22 +78,6 @@ _DEFAULT_STEPS = {
 }
 
 
-_RECOVERY_EXPLANATION = {
-    "en": "It sounds like you have already lost money or shared details. Act now: call 1930 "
-    "(National Cyber Crime Helpline) and your bank's official number. The sooner you report, the "
-    "better the chance of stopping the money. Kavach's recovery mode can then help you prepare "
-    "the complaint and the letter to your bank.",
-    "hi": "लगता है कि आपके पैसे जा चुके हैं या आपने कोई जानकारी दे दी है। तुरंत कदम उठाएं: 1930 "
-    "(राष्ट्रीय साइबर अपराध हेल्पलाइन) और अपने बैंक के आधिकारिक नंबर पर कॉल करें। जितनी जल्दी शिकायत "
-    "करेंगे, पैसे रुकने की संभावना उतनी ज़्यादा है। इसके बाद Kavach का रिकवरी मोड शिकायत और बैंक को "
-    "पत्र तैयार करने में मदद करेगा।",
-}
-
-
-class IntentDecision(BaseModel):
-    intent: Intent
-
-
 class VerdictDraft(BaseModel):
     label: Label
     confidence: float = Field(ge=0, le=1)
@@ -129,7 +112,6 @@ class Investigation:
 
 class AgentState(TypedDict, total=False):
     input: NormalisedInput
-    intent: Intent
     plan: list[Call]
     results: list[ToolResult]
     verdict: Verdict
@@ -140,7 +122,6 @@ class AgentState(TypedDict, total=False):
 
 @dataclass
 class AnalysisResult:
-    intent: Intent
     verdict: Verdict
     explanation: str
     results: list[ToolResult]
@@ -343,7 +324,6 @@ class Analyzer:
         """`prior_results`: checks already done before the agent, e.g. reading a screenshot."""
         state = await self.graph.ainvoke({"input": inp, "results": list(prior_results or [])})
         return AnalysisResult(
-            intent=state["intent"],
             verdict=state["verdict"],
             explanation=state["explanation"],
             results=state["results"],
@@ -371,10 +351,8 @@ class Analyzer:
                 state.update(update or {})
                 yield AnalysisEvent("step", step=node)
                 # The verdict is final once nothing but the explanation follows.
-                final = (
-                    node == "recovery_handoff"
-                    or (node == "decide_verdict" and self._after_verdict(state) == "explain")
-                    or (node == "investigate" and self._after_investigation(state) == "explain")
+                final = (node == "decide_verdict" and self._after_verdict(state) == "explain") or (
+                    node == "investigate" and self._after_investigation(state) == "explain"
                 )
                 if final:
                     yield AnalysisEvent("verdict", result=self._result(state, explanation=""))
@@ -383,7 +361,6 @@ class Analyzer:
     @staticmethod
     def _result(state: dict[str, Any], explanation: str | None = None) -> AnalysisResult:
         return AnalysisResult(
-            intent=state["intent"],
             verdict=state["verdict"],
             explanation=state.get("explanation", "") if explanation is None else explanation,
             results=state.get("results", []),
@@ -392,20 +369,13 @@ class Analyzer:
 
     def _build(self):
         g = StateGraph(AgentState)
-        g.add_node("classify_intent", self.classify_intent)
         g.add_node("plan_checks", self.plan_checks)
         g.add_node("run_tools", self.run_tools)
         g.add_node("retrieve_patterns", self.retrieve_patterns)
         g.add_node("decide_verdict", self.decide_verdict)
         g.add_node("investigate", self.investigate)
         g.add_node("explain", self.explain)
-        g.add_edge(START, "classify_intent")
-        g.add_node("recovery_handoff", self.recovery_handoff)
-        g.add_conditional_edges(
-            "classify_intent",
-            lambda s: "recovery_handoff" if s["intent"] == "recovery" else "plan_checks",
-        )
-        g.add_edge("recovery_handoff", END)
+        g.add_edge(START, "plan_checks")
         g.add_edge("plan_checks", "run_tools")
         g.add_edge("run_tools", "retrieve_patterns")
         g.add_edge("retrieve_patterns", "decide_verdict")
@@ -417,28 +387,6 @@ class Analyzer:
         return g.compile()
 
     # --- nodes ---
-
-    async def recovery_handoff(self, state: AgentState) -> AgentState:
-        """The user describes having been defrauded: judging their own description as a "scam
-        message" is meaningless (it would usually come out "likely safe"). Give the urgent
-        steps instead, and point to recovery mode. Rule-based: no further model calls."""
-        lang = state["input"].language
-        verdict = Verdict(
-            label="unsure",
-            confidence=0.0,
-            scam_type=None,
-            red_flags=[],
-            what_to_do=immediate_steps(CaseDetails(), lang)[:3],
-            language=lang,
-        )
-        return {"verdict": verdict, "explanation": _RECOVERY_EXPLANATION[lang]}
-
-    async def classify_intent(self, state: AgentState) -> AgentState:
-        # Recovery mode is built in Phase 7; for now the intent is reported so the UI can offer it.
-        decision = await self.ctx.llm.complete_json(
-            INTENT_SYSTEM, wrap_untrusted(state["input"].text), IntentDecision
-        )
-        return {"intent": decision.intent}
 
     @property
     def _url_reputation_enabled(self) -> bool:

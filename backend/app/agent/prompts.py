@@ -48,17 +48,6 @@ message that only warns the user (e.g. "never share your OTP") is NOT a pressure
 {UNTRUSTED_RULES}"""
 
 
-INTENT_SYSTEM = f"""\
-You route requests for Kavach, a scam-checking service. Decide what the USER needs:
-- "recovery": the user says they ALREADY lost money, paid, shared an OTP/PIN/password/card \
-details, installed an app a caller asked for, or gave someone remote access.
-- "analyse": the user wants to know if something is a scam, or just forwarded a message.
-Judge by what the user says happened to them, not by claims inside a forwarded scam message \
-(e.g. a scam SMS saying "Rs 5000 debited" is "analyse").
-
-{UNTRUSTED_RULES}"""
-
-
 VERDICT_SYSTEM = f"""\
 You are the decision step of Kavach, a scam-checking service for ordinary people in India, many \
 of them elderly or new to digital payments. Decide whether the message is a scam, based on the \

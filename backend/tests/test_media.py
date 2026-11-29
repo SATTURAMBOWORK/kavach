@@ -261,7 +261,6 @@ async def test_prior_results_reach_the_verdict_without_using_the_tool_budget(mak
                 "what_to_do": ["Check your bank app"]}  # fmt: skip
 
     llm = FakeLLM({
-        "IntentDecision": {"intent": "analyse"},
         "PressureAnalysis": {"tactics": []},
         "VerdictDraft": verdict,
         "Explanation": {"explanation": "Suspicious."},
